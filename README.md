@@ -4,37 +4,66 @@
 <img alt="Docker" src="https://img.shields.io/badge/docker-%230db7ed.svg?&style=for-the-badge&logo=docker&logoColor=white"/>
 <img alt="Apache Airflow" src="https://img.shields.io/badge/apacheairflow-%23017cee.svg?&style=for-the-badge&logo=apache-airflow&logoColor=white"/>
 <img alt="Apache Hive" src="https://img.shields.io/badge/apachehive-%23FDEE21.svg?&style=for-the-badge&logo=apache-hive&logoColor=black"/>
+<img alt="Apache Superset" src="https://img.shields.io/badge/apachesuperset-%23E21921.svg?&style=for-the-badge&logo=apache-superset&logoColor=white"/>
+<img alt="DataHub" src="https://img.shields.io/badge/datahub-%2300A4BD.svg?&style=for-the-badge&logo=datahub&logoColor=white"/>
 </p>
 
 <p align="center">
 <img alt="Architecture" src="./docs/architecture.jpg"/>
 </p>
 
-This project aims to build and structure a data lake and data warehouse based on the data extracted from Cartola FC (a game about the Brazilian national football championship). To do it, a few services are used:
+This project builds a data lake and data warehouse from [Cartola FC](https://cartola.globo.com/) data (a fantasy football game based on the Brazilian national football championship). The stack includes:
 
-- Airflow: scheduler and task orchestrator;
-- DataHub: metadata lineage and data catalog;
-- Hadoop: data repository;
-- Hive: database over Hadoop;
-- Superset: visualization tool.
+| Service | Role |
+| --- | --- |
+| **Airflow** | Schedules and orchestrates ingestion pipelines |
+| **Hadoop (HDFS)** | Stores raw, curated, and trusted data layers |
+| **Hive** | SQL engine and warehouse over HDFS |
+| **DataHub** | Metadata catalog and data lineage |
+| **Superset** | Dashboards and ad-hoc querying |
+
+Data flows through three HDFS layers:
+
+- `raw/` — files extracted from external sources
+- `curated/` — cleaned Parquet tables exposed as Hive external tables (`curated` schema)
+- `trusted/` — managed Hive tables built via ELT from the curated layer (`trusted` schema)
+
+## Prerequisites
+
+- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/) (v1 `docker-compose` or v2 `docker compose`)
+- At least 8 GB of free RAM recommended (the DataHub stack is memory-intensive)
+- Ports `8020`, `8080`, `8088`, `9002`, `9870`, `10000`, and `10002` available on the host
 
 ## How to start
 
-The base of components are orchestrated with docker containers in the compose files at the root level of the project. Services like Hadoop datanode and namenode, Hive server and metastore, Airflow webserver and scheduler, and Superset server can be found there. So, to create all the project components at the same time, run the following command:
+Services are defined in compose files at the project root. Use `quickstart.sh` for convenience, or run `docker-compose` directly.
+
+### All services
+
+Starts Airflow, Hadoop, Hive, DataHub, and Superset:
 
 ```shell
-docker-compose up \
-    --file docker-compose.airflow.yaml \
-    --file docker-compose.hive.yaml \
-    --file docker-compose.datahub.yaml \
-    --file docker-compose.superset.yaml \
-    up --detach
-
-# or just quickstart
 bash quickstart.sh
 ```
 
-To setup only the operational group of containers you will need Airflow, Hive, Hadoop and DataHub containers. So, run the following:
+Equivalent manual command:
+
+```shell
+docker-compose \
+    --file docker-compose.airflow.yaml \
+    --file docker-compose.hive.yaml \
+    --file docker-compose.datahub.yaml \
+    --file docker-compose.superset.yaml \
+    up --detach
+```
+
+### Operational stack (pipelines only)
+
+Starts Airflow, Hadoop, Hive, and DataHub — without Superset:
+
+```shell
+bash quickstart.sh airflow
+```
 
 ```shell
 docker-compose \
@@ -42,45 +71,85 @@ docker-compose \
     --file docker-compose.hive.yaml \
     --file docker-compose.datahub.yaml \
     up --detach
-
-# or just quickstart
-bash quickstart.sh airflow
 ```
 
-To setup only the querying group of containers (Superset, Hive and Hadoop) run the following:
+### Querying stack (visualization)
+
+Starts Superset, Hadoop, Hive, and DataHub (DataHub is included so Superset metadata can be ingested on startup):
+
+```shell
+bash quickstart.sh superset
+```
 
 ```shell
 docker-compose \
     --file docker-compose.superset.yaml \
     --file docker-compose.hive.yaml \
+    --file docker-compose.datahub.yaml \
     up --detach
-
-# or just quickstart
-bash quickstart.sh superset
 ```
 
-After a few moments of the start and healthcheck of services, the web interfaces will be found in:
-- Airflow Web UI: http://localhost:8080
-- DataHub Web UI: http://localhost:9002
-- Hadoop Web UI: http://localhost:9870
-- Hive Web UI: http://localhost:10002
-- Superset Web UI: http://localhost:8088
+### Stop all services
 
-## Miscellaneous
+```shell
+bash quickstart.sh stop
+```
 
-The current data warehouse schema used on Hive is presented next. It mirrors the trusted layer build on Hadoop with external tables (this is the `curated` schema) to make some ELT to construct the managed tables in the `trusted` schema.
+On first boot, containers run health checks and one-time setup jobs (Hive table creation, Superset dashboard import, and so on). Allow a few minutes before the web UIs are ready.
 
-<p align="center">
-<img alt="Database schema" src="./docs/schema.png"/>
-</p>
+### Web interfaces
 
-The Airflow DAG includes file extraction from github API and transform/load groups for each table of the data warehouse schema. The DAG diagram is presented next:
+| Service | URL | Default credentials |
+| --- | --- | --- |
+| Airflow | http://localhost:8080 | `admin` / `admin` |
+| DataHub | http://localhost:9002 | — |
+| Hadoop NameNode | http://localhost:9870 | — |
+| HiveServer2 | http://localhost:10002 | — |
+| Superset | http://localhost:8088 | `admin` / `admin` |
+
+Hive can also be queried on port `10000` (JDBC/Beeline).
+
+## Project layout
+
+```
+.
+├── airflow/          # DAGs, extractors, transformers, and Airflow image
+├── config/           # Hadoop and Hive site configuration
+├── datahub/          # MySQL initialization for DataHub
+├── docs/             # Architecture diagrams, screenshots, and sample SQL
+├── hadoop/           # HDFS namenode/datanode image and setup scripts
+├── hive/             # Hive metastore/server image and DDL scripts
+├── superset/         # Superset image, dashboards, and lineage ingestion
+├── docker-compose.*.yaml
+└── quickstart.sh     # Convenience wrapper for compose commands
+```
+
+## Airflow pipelines
+
+Two DAGs orchestrate ingestion:
+
+| DAG | Schedule | Source | Description |
+| --- | --- | --- | --- |
+| `cartolafc_history` | `@yearly` (2014–2020) | [caRtola GitHub repo](https://github.com/henriquepgomide/caRtola) | Backfills historical seasons from CSV files |
+| `cartolafc_daily` | `@daily` | [Cartola FC REST API](https://api.cartolafc.globo.com) | Ingests current-round match and player data |
+
+Each DAG extracts data to HDFS, transforms it into the curated layer, and loads trusted Hive tables. Metadata is published to DataHub at the end of the history pipeline.
 
 <p align="center">
 <img alt="Airflow DAG" src="./docs/dag.png"/>
 </p>
 
-Two dashboards are built into Superset consuming data from views, the first with an emphasis on teams and the second on players perfomance:
+## Data warehouse schema
+
+The Hive warehouse mirrors the trusted HDFS layer. External tables in the `curated` schema point at Parquet files; managed tables in the `trusted` schema are populated via ELT. Views in the `superset` schema join trusted tables for dashboard consumption.
+
+<p align="center">
+<img alt="Database schema" src="./docs/schema.png"/>
+</p>
+
+## Dashboards
+
+Two Superset dashboards consume data from the `superset` schema views — one focused on clubs and another on player performance:
 
 <p align="center">
 <img alt="Teams dashboard" src="./docs/dashboard-clubes.png"/>
@@ -90,7 +159,11 @@ Two dashboards are built into Superset consuming data from views, the first with
 <img alt="Players dashboard" src="./docs/dashboard-atletas.png"/>
 </p>
 
-Also, DataHub is configured to gather metadata from Superset, Hive and Airflow. The following images present the metadata extracted from Airflow and the data catalog built from Hive schemas:
+Dashboards are imported automatically by the `superset_setup` container on first start.
+
+## Data catalog and lineage
+
+DataHub ingests metadata from Airflow, Hive, and Superset:
 
 <p align="center">
 <img alt="Airflow metadata" src="./docs/task-catalog.png"/>
@@ -101,108 +174,51 @@ Also, DataHub is configured to gather metadata from Superset, Hive and Airflow. 
 </p>
 
 <p align="center">
-<img alt="Data catalog" src="./docs/data-lineage.png"/>
+<img alt="Data lineage" src="./docs/data-lineage.png"/>
 </p>
 
 ## Query examples
 
-Some sample queries are stored in `docs/sql`. As an example, the best lineup of players based on scouts in all data since 2014:
+Sample queries live in [`docs/sql`](./docs/sql/). Below are two common analyses.
+
+**Best lineup by position** (from [`docs/sql/best_lineup.sql`](./docs/sql/best_lineup.sql)) — top-scoring players per position slot across all seasons since 2014:
 
 ```sql
-WITH ranked_players AS (
+SELECT temporada, rodada, clube, jogador, pontos, media, posicao
+FROM (
     SELECT
-        scouts.temporada,
-        partidas.rodada,
-        clubes.nome AS clube,
-        atletas.apelido AS jogador,
-        scouts.pontos AS pontos,
-        scouts.pontosmedia AS media,
+        scouts.temporada, partidas.rodada, clubes.nome AS clube,
+        atletas.apelido AS jogador, scouts.pontos, scouts.pontosmedia AS media,
         posicoes.abreviacao AS posicao,
-        RANK() OVER (
-            PARTITION BY scouts.posicaoid
-            ORDER BY scouts.pontos DESC
-        ) AS scoutsrank
+        RANK() OVER (PARTITION BY scouts.posicaoid ORDER BY scouts.pontos DESC) AS scoutsrank
     FROM trusted.scouts
-    JOIN trusted.clubes
-        ON scouts.clubeid = clubes.clubeid
-    JOIN trusted.partidas
-        ON scouts.partidaid = partidas.partidaid
-    JOIN trusted.atletas
-        ON scouts.atletaid = atletas.atletaid
-    JOIN trusted.posicoes
-        ON scouts.posicaoid = posicoes.posicaoid
-)
-SELECT
-    temporada,
-    rodada,
-    clube,
-    jogador,
-    pontos,
-    media,
-    posicao
-FROM ranked_players
+    JOIN trusted.clubes ON scouts.clubeid = clubes.clubeid
+    JOIN trusted.partidas ON scouts.partidaid = partidas.partidaid
+    JOIN trusted.atletas ON scouts.atletaid = atletas.atletaid
+    JOIN trusted.posicoes ON scouts.posicaoid = posicoes.posicaoid
+) ranked_players
 WHERE
     (posicao IN ('gol', 'tec') AND scoutsrank = 1) OR
     (posicao IN ('mei', 'ata') AND scoutsrank <= 3) OR
-    (posicao IN ('zag', 'lat') AND scoutsrank <= 2)
-
--- Output:
--- temporada rodada clube              jogador              pontos media pos
--- 2017      12     Avaí - SC          Douglas Friedrich    33.0   21.83 gol
--- 2014      20     Sport - PE         Patric               27.1   4.74  lat
--- 2014      11     Internacional - RS Fabrício             24.8   5.0   lat
--- 2016      15     Grêmio - RS        Pedro Geromel        23.5   7.97  zag
--- 2014      19     Atlético - MG      Leonardo Silva       20.5   4.01  zag
--- 2019      10     Flamengo - RJ      Arrascaeta           37.7   12.62 mei
--- 2014      4      Botafogo - RJ      Daniel               31.9   12.93 mei
--- 2016      12     Atlético - MG      Cazares              27.6   10.02 mei
--- 2015      23     Cruzeiro - MG      Willian              32.7   4.34  ata
--- 2017      9      Flamengo - RJ      Paolo Guerrero       32.1   7.48  ata
--- 2020      31     Internacional - RS Yuri Alberto         31.5   5.85  ata
--- 2017      15     Sport - PE         Vanderlei Luxemburgo 10.92  5.34  tec
+    (posicao IN ('zag', 'lat') AND scoutsrank <= 2);
 ```
 
-Best scouts by season since 2014:
+**Best single-round performance per season** (from [`docs/sql/best_players.sql`](./docs/sql/best_players.sql)):
 
 ```sql
-WITH ranked_scouts AS (
+SELECT temporada, rodada, clube, jogador, pontos, media
+FROM (
     SELECT
-        scouts.temporada,
-        partidas.rodada,
-        clubes.nome AS clube,
-        atletas.apelido AS jogador,
-        scouts.pontos,
-        scouts.pontosmedia AS media,
-        RANK() OVER (
-            PARTITION BY scouts.temporada
-            ORDER BY scouts.pontos DESC
-        ) AS scoutrank
-    FROM trusted.scouts AS scouts
-    JOIN trusted.clubes AS clubes
-        ON clubes.clubeid  = scouts.clubeid
-    JOIN trusted.partidas AS partidas
-        ON partidas.partidaid = scouts.partidaid
-    JOIN trusted.atletas AS atletas
-        ON atletas.atletaid = scouts.atletaid
-)
-SELECT
-    temporada,
-    rodada,
-    clube,
-    jogador,
-    pontos,
-    media
-FROM ranked_scouts
-WHERE ranked_scouts.scoutrank = 1
-ORDER BY ranked_scouts.pontos DESC
-
--- Output:
--- temporada rodada clube              jogador           pontos media
--- 2019      10     Flamengo - RJ      Arrascaeta        37.7   12.62
--- 2017      12     Avaí - SC          Douglas Friedrich 33.0   21.83
--- 2015      23     Cruzeiro - MG      Willian           32.7   4.34
--- 2014      4      Botafogo - RJ      Daniel            31.9   12.93
--- 2020      31     Internacional - RS Yuri Alberto      31.5   5.85
--- 2018      9      Santos - SP        Rodrygo           31.1   6.31
--- 2016      8      Botafogo - RJ      Sassá             28.2   6.67
+        scouts.temporada, partidas.rodada, clubes.nome AS clube,
+        atletas.apelido AS jogador, scouts.pontos, scouts.pontosmedia AS media,
+        RANK() OVER (PARTITION BY scouts.temporada ORDER BY scouts.pontos DESC) AS scoutrank
+    FROM trusted.scouts
+    JOIN trusted.clubes ON clubes.clubeid = scouts.clubeid
+    JOIN trusted.partidas ON partidas.partidaid = scouts.partidaid
+    JOIN trusted.atletas ON atletas.atletaid = scouts.atletaid
+) ranked_scouts
+WHERE scoutrank = 1
+ORDER BY pontos DESC;
 ```
+
+Other queries in `docs/sql` cover home/away victories, draws, top players, and row counts per table.
