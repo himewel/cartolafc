@@ -17,12 +17,12 @@ FROM (
             PARTITION BY scouts.temporada
             ORDER BY scouts.pontos DESC
         ) AS scoutrank
-    FROM trusted.scouts AS scouts
-    JOIN trusted.clubes AS clubes
+    FROM gold.scouts AS scouts
+    JOIN gold.clubes AS clubes
         ON clubes.clubeid  = scouts.clubeid
-    JOIN trusted.partidas AS partidas
+    JOIN gold.partidas AS partidas
         ON partidas.partidaid = scouts.partidaid
-    JOIN trusted.atletas AS atletas
+    JOIN gold.atletas AS atletas
         ON atletas.atletaid = scouts.atletaid
 ) ranked_scouts
 WHERE ranked_scouts.scoutrank = 1

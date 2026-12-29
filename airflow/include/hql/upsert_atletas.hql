@@ -1,8 +1,8 @@
-MSCK REPAIR TABLE curated.atletas;
+MSCK REPAIR TABLE silver.atletas;
 
-TRUNCATE TABLE trusted.atletas;
+TRUNCATE TABLE gold.atletas;
 
-INSERT INTO trusted.atletas (
+INSERT INTO gold.atletas (
     atletaID,
     apelido,
     temporada
@@ -20,8 +20,8 @@ FROM (
             PARTITION BY atletaid
             ORDER BY temporada DESC
         ) as rownumber
-    FROM curated.atletas
-) trusted_row_numbers
+    FROM silver.atletas
+) gold_row_numbers
 WHERE rownumber = 1;
 
-MSCK REPAIR TABLE trusted.atletas;
+MSCK REPAIR TABLE gold.atletas;

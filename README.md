@@ -17,16 +17,16 @@ This project builds a data lake and data warehouse from [Cartola FC](https://car
 | Service | Role |
 | --- | --- |
 | **Airflow** | Schedules and orchestrates ingestion pipelines |
-| **Hadoop (HDFS)** | Stores raw, curated, and trusted data layers |
+| **Hadoop (HDFS)** | Stores bronze, silver, and gold data layers |
 | **Hive** | SQL engine and warehouse over HDFS |
 | **DataHub** | Metadata catalog and data lineage |
 | **Superset** | Dashboards and ad-hoc querying |
 
 Data flows through three HDFS layers:
 
-- `raw/` — files extracted from external sources
-- `curated/` — cleaned Parquet tables exposed as Hive external tables (`curated` schema)
-- `trusted/` — managed Hive tables built via ELT from the curated layer (`trusted` schema)
+- `bronze/` — files extracted from external sources
+- `silver/` — cleaned Parquet tables exposed as Hive external tables (`silver` schema)
+- `gold/` — managed Hive tables built via ELT from the silver layer (`gold` schema)
 
 ## Prerequisites
 
@@ -133,7 +133,7 @@ Two DAGs orchestrate ingestion:
 | `cartolafc_history` | `@yearly` (2014–2020) | [caRtola GitHub repo](https://github.com/henriquepgomide/caRtola) | Backfills historical seasons from CSV files |
 | `cartolafc_daily` | `@daily` | [Cartola FC REST API](https://api.cartolafc.globo.com) | Ingests current-round match and player data |
 
-Each DAG extracts data to HDFS, transforms it into the curated layer, and loads trusted Hive tables. Metadata is published to DataHub at the end of the history pipeline.
+Each DAG extracts data to HDFS, transforms it into the silver layer, and loads gold Hive tables. Metadata is published to DataHub at the end of the history pipeline.
 
 <p align="center">
 <img alt="Airflow DAG" src="./docs/dag.png"/>
@@ -141,7 +141,7 @@ Each DAG extracts data to HDFS, transforms it into the curated layer, and loads 
 
 ## Data warehouse schema
 
-The Hive warehouse mirrors the trusted HDFS layer. External tables in the `curated` schema point at Parquet files; managed tables in the `trusted` schema are populated via ELT. Views in the `superset` schema join trusted tables for dashboard consumption.
+The Hive warehouse mirrors the gold HDFS layer. External tables in the `silver` schema point at Parquet files; managed tables in the `gold` schema are populated via ELT. Views in the `superset` schema join gold tables for dashboard consumption.
 
 <p align="center">
 <img alt="Database schema" src="./docs/schema.png"/>
@@ -191,11 +191,11 @@ FROM (
         atletas.apelido AS jogador, scouts.pontos, scouts.pontosmedia AS media,
         posicoes.abreviacao AS posicao,
         RANK() OVER (PARTITION BY scouts.posicaoid ORDER BY scouts.pontos DESC) AS scoutsrank
-    FROM trusted.scouts
-    JOIN trusted.clubes ON scouts.clubeid = clubes.clubeid
-    JOIN trusted.partidas ON scouts.partidaid = partidas.partidaid
-    JOIN trusted.atletas ON scouts.atletaid = atletas.atletaid
-    JOIN trusted.posicoes ON scouts.posicaoid = posicoes.posicaoid
+    FROM gold.scouts
+    JOIN gold.clubes ON scouts.clubeid = clubes.clubeid
+    JOIN gold.partidas ON scouts.partidaid = partidas.partidaid
+    JOIN gold.atletas ON scouts.atletaid = atletas.atletaid
+    JOIN gold.posicoes ON scouts.posicaoid = posicoes.posicaoid
 ) ranked_players
 WHERE
     (posicao IN ('gol', 'tec') AND scoutsrank = 1) OR
@@ -212,10 +212,10 @@ FROM (
         scouts.temporada, partidas.rodada, clubes.nome AS clube,
         atletas.apelido AS jogador, scouts.pontos, scouts.pontosmedia AS media,
         RANK() OVER (PARTITION BY scouts.temporada ORDER BY scouts.pontos DESC) AS scoutrank
-    FROM trusted.scouts
-    JOIN trusted.clubes ON clubes.clubeid = scouts.clubeid
-    JOIN trusted.partidas ON partidas.partidaid = scouts.partidaid
-    JOIN trusted.atletas ON atletas.atletaid = scouts.atletaid
+    FROM gold.scouts
+    JOIN gold.clubes ON clubes.clubeid = scouts.clubeid
+    JOIN gold.partidas ON partidas.partidaid = scouts.partidaid
+    JOIN gold.atletas ON atletas.atletaid = scouts.atletaid
 ) ranked_scouts
 WHERE scoutrank = 1
 ORDER BY pontos DESC;

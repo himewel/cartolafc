@@ -11,8 +11,8 @@ from datahub_provider.entities import Dataset
 from include import YearlyFactory, datahub_update
 from include.extractors import GithubExtractor
 
-_RAW_PATH = "raw/history"
-_CURATED_PATH = "curated"
+_BRONZE_PATH = "bronze/history"
+_SILVER_PATH = "silver"
 
 _AIRFLOW_HOME = os.getenv("AIRFLOW_HOME", ".")
 _INCLUDE_PATH = f"{_AIRFLOW_HOME}/include"
@@ -35,10 +35,10 @@ with DAG(
     end_date=datetime(2020, 1, 1),
     tags=["Hive", "HDFS", "DataHub"],
 ) as dag:
-    extractor = GithubExtractor(path=_RAW_PATH)
+    extractor = GithubExtractor(path=_BRONZE_PATH)
     transformer = YearlyFactory(
-        input_path=_RAW_PATH,
-        output_path=_CURATED_PATH,
+        input_path=_BRONZE_PATH,
+        output_path=_SILVER_PATH,
         schema_path=_SCHEMA_PATH,
     )
 
@@ -49,7 +49,7 @@ with DAG(
             python_callable=extractor.extract,
             op_kwargs={"mode": "static"},
             inlets={"datasets": [Dataset("http", clean_url)]},
-            outlets={"datasets": [Dataset("hdfs", _RAW_PATH.replace("/", "."))]},
+            outlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
         )
 
         extract_static_task = PythonOperator(
@@ -57,7 +57,7 @@ with DAG(
             python_callable=extractor.extract,
             op_kwargs={"mode": "dynamic"},
             inlets={"datasets": [Dataset("http", clean_url)]},
-            outlets={"datasets": [Dataset("hdfs", _RAW_PATH.replace("/", "."))]},
+            outlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
         )
 
         extraction_tasks_list = [extract_dynamic_task, extract_static_task]
@@ -68,11 +68,11 @@ with DAG(
             transform_task = PythonOperator(
                 task_id=f"transform_{table_name}",
                 python_callable=transform_method,
-                inlets={"datasets": [Dataset("hdfs", _RAW_PATH.replace("/", "."))]},
+                inlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
                 outlets={
                     "datasets": [
-                        Dataset("hdfs", f"curated.{table_name}"),
-                        Dataset("hive", f"curated.{table_name}"),
+                        Dataset("hdfs", f"silver.{table_name}"),
+                        Dataset("hive", f"silver.{table_name}"),
                     ]
                 },
             )
@@ -83,29 +83,29 @@ with DAG(
                     hql=_UPSERT_ATLETAS.read(),
                     inlets={
                         "datasets": [
-                            Dataset("hdfs", f"curated.{table_name}"),
-                            Dataset("hive", f"curated.{table_name}"),
+                            Dataset("hdfs", f"silver.{table_name}"),
+                            Dataset("hive", f"silver.{table_name}"),
                         ]
                     },
-                    outlets={"datasets": [Dataset("hive", f"trusted.{table_name}")]},
+                    outlets={"datasets": [Dataset("hive", f"gold.{table_name}")]},
                 )
             else:
                 update_table_task = HiveOperator(
                     task_id=f"update_hive_{table_name}",
                     hql=f"""
-                        MSCK REPAIR TABLE curated.{table_name};
-                        TRUNCATE TABLE trusted.{table_name};
-                        INSERT INTO trusted.{table_name}
-                        SELECT * FROM curated.{table_name};
-                        MSCK REPAIR TABLE trusted.{table_name};
+                        MSCK REPAIR TABLE silver.{table_name};
+                        TRUNCATE TABLE gold.{table_name};
+                        INSERT INTO gold.{table_name}
+                        SELECT * FROM silver.{table_name};
+                        MSCK REPAIR TABLE gold.{table_name};
                     """,
                     inlets={
                         "datasets": [
-                            Dataset("hdfs", f"curated.{table_name}"),
-                            Dataset("hive", f"curated.{table_name}"),
+                            Dataset("hdfs", f"silver.{table_name}"),
+                            Dataset("hive", f"silver.{table_name}"),
                         ]
                     },
-                    outlets={"datasets": [Dataset("hive", f"trusted.{table_name}")]},
+                    outlets={"datasets": [Dataset("hive", f"gold.{table_name}")]},
                 )
 
             transform_task >> update_table_task

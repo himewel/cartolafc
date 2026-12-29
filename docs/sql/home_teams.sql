@@ -1,2 +1,2 @@
 SELECT COUNT(DISTINCT(clubemandanteid))
-FROM trusted.partidas
+FROM gold.partidas

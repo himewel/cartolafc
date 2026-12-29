@@ -19,14 +19,14 @@ FROM (
             PARTITION BY scouts.posicaoid
             ORDER BY scouts.pontos DESC
         ) AS scoutsrank
-    FROM trusted.scouts
-    JOIN trusted.clubes
+    FROM gold.scouts
+    JOIN gold.clubes
         ON scouts.clubeid = clubes.clubeid
-    JOIN trusted.partidas
+    JOIN gold.partidas
         ON scouts.partidaid = partidas.partidaid
-    JOIN trusted.atletas
+    JOIN gold.atletas
         ON scouts.atletaid = atletas.atletaid
-    JOIN trusted.posicoes
+    JOIN gold.posicoes
         ON scouts.posicaoid = posicoes.posicaoid
 ) ranked_players
 WHERE

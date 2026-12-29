@@ -3,5 +3,5 @@ SELECT
     COUNT(1) AS scouts,
     COUNT(DISTINCT(atletaid)) AS atletas,
     COUNT(DISTINCT(partidaid)) AS partidas
-FROM trusted.scouts
+FROM gold.scouts
 GROUP BY temporada
