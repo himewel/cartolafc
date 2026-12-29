@@ -4,10 +4,10 @@ from datahub.ingestion.run.pipeline import Pipeline
 
 
 def datahub_update(**kwargs):
-    from datahub.integrations.airflow.hooks import DatahubGenericHook
+    from airflow.sdk.bases.hook import BaseHook
 
-    hive_conn = DatahubGenericHook.get_connection("hive_cli_default")
-    datahub_conn = DatahubGenericHook.get_connection("datahub_rest_default")
+    hive_conn = BaseHook.get_connection("hive_cli_default")
+    datahub_conn = BaseHook.get_connection("datahub_rest_default")
 
     create_hive_recipe(hive_conn, datahub_conn)
     add_superset_lineage(datahub_conn)

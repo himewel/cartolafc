@@ -1,12 +1,9 @@
 import os
 from datetime import datetime
 
-from airflow import DAG
-from airflow.operators.python import PythonOperator
 from airflow.providers.apache.hive.operators.hive import HiveOperator
-from airflow.utils.task_group import TaskGroup
-
-from datahub_provider.entities import Dataset
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.sdk import DAG, Asset, TaskGroup
 
 from include import YearlyFactory, datahub_update
 from include.extractors import GithubExtractor
@@ -30,9 +27,10 @@ with DAG(
     default_args=default_args,
     description="Run automated data ingestion of CartolaFC to HDFS and Hive from 2014 to 2020 seasons",
     max_active_runs=1,
-    schedule_interval="@yearly",
+    schedule="@yearly",
     start_date=datetime(2014, 1, 1),
     end_date=datetime(2020, 1, 1),
+    catchup=True,
     tags=["Hive", "HDFS", "DataHub"],
 ) as dag:
     extractor = GithubExtractor(path=_BRONZE_PATH)
@@ -48,16 +46,16 @@ with DAG(
             task_id="extract_dynamic",
             python_callable=extractor.extract,
             op_kwargs={"mode": "static"},
-            inlets={"datasets": [Dataset("http", clean_url)]},
-            outlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
+            inlets=[Asset(f"http://{clean_url}")],
+            outlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
         )
 
         extract_static_task = PythonOperator(
             task_id="extract_static",
             python_callable=extractor.extract,
             op_kwargs={"mode": "dynamic"},
-            inlets={"datasets": [Dataset("http", clean_url)]},
-            outlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
+            inlets=[Asset(f"http://{clean_url}")],
+            outlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
         )
 
         extraction_tasks_list = [extract_dynamic_task, extract_static_task]
@@ -68,26 +66,22 @@ with DAG(
             transform_task = PythonOperator(
                 task_id=f"transform_{table_name}",
                 python_callable=transform_method,
-                inlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
-                outlets={
-                    "datasets": [
-                        Dataset("hdfs", f"silver.{table_name}"),
-                        Dataset("hive", f"silver.{table_name}"),
-                    ]
-                },
+                inlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
+                outlets=[
+                    Asset(f"hdfs://silver.{table_name}"),
+                    Asset(f"hive://silver.{table_name}"),
+                ],
             )
 
             if table_name == "atletas":
                 update_table_task = HiveOperator(
                     task_id=f"upsert_hive_{table_name}",
                     hql=_UPSERT_ATLETAS.read(),
-                    inlets={
-                        "datasets": [
-                            Dataset("hdfs", f"silver.{table_name}"),
-                            Dataset("hive", f"silver.{table_name}"),
-                        ]
-                    },
-                    outlets={"datasets": [Dataset("hive", f"gold.{table_name}")]},
+                    inlets=[
+                        Asset(f"hdfs://silver.{table_name}"),
+                        Asset(f"hive://silver.{table_name}"),
+                    ],
+                    outlets=[Asset(f"hive://gold.{table_name}")],
                 )
             else:
                 update_table_task = HiveOperator(
@@ -99,13 +93,11 @@ with DAG(
                         SELECT * FROM silver.{table_name};
                         MSCK REPAIR TABLE gold.{table_name};
                     """,
-                    inlets={
-                        "datasets": [
-                            Dataset("hdfs", f"silver.{table_name}"),
-                            Dataset("hive", f"silver.{table_name}"),
-                        ]
-                    },
-                    outlets={"datasets": [Dataset("hive", f"gold.{table_name}")]},
+                    inlets=[
+                        Asset(f"hdfs://silver.{table_name}"),
+                        Asset(f"hive://silver.{table_name}"),
+                    ],
+                    outlets=[Asset(f"hive://gold.{table_name}")],
                 )
 
             transform_task >> update_table_task

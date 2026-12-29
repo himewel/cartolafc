@@ -3,21 +3,22 @@ networks:
         name: cartolafc_network
 
 x-airflow-environment: &airflow-environment
-    - AIRFLOW__CORE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@airflow_postgres:5432/airflow
+    - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@airflow_postgres:5432/airflow
+    - AIRFLOW__CORE__EXECUTION_API_SERVER_URL=http://airflow_apiserver:8080/execution/
+    - AIRFLOW__API_AUTH__JWT_SECRET=cartolafc-airflow-jwt-secret
     - AIRFLOW_CONN_HDFS_DEFAULT=hdfs://hadoop:8020
     - AIRFLOW_CONN_HIVE_CLI_DEFAULT=hive-cli://hive:10000
-    - AIRFLOW_CONN_DATAHUB_KAFKA_DEFAULT=datahub-kafka://broker:9092
     - AIRFLOW_CONN_DATAHUB_REST_DEFAULT=datahub-rest://http%3A%2F%2Fdatahub-gms%3A8080
 
 services:
-    airflow_webserver:
+    airflow_apiserver:
         build: airflow
-        command: ./scripts/start-webserver.sh
+        command: ./scripts/start-apiserver.sh
         depends_on:
             - airflow_postgres
         environment: *airflow-environment
         healthcheck:
-            test: curl -f localhost:8080 || exit 1
+            test: curl --fail http://localhost:8080/api/v2/monitor/health || exit 1
             timeout: 90s
         ports:
             - 8080:8080
@@ -30,10 +31,24 @@ services:
         build: airflow
         command: ./scripts/start-scheduler.sh
         depends_on:
-            - airflow_webserver
+            - airflow_apiserver
         environment: *airflow-environment
         healthcheck:
-            test: nc -z localhost 8793
+            test: airflow jobs check --job-type SchedulerJob --hostname "$$HOSTNAME"
+            timeout: 90s
+        volumes:
+            - ./airflow/dags:/opt/airflow/dags
+            - ./airflow/include:/opt/airflow/include
+            - ./config:/etc/hadoop
+
+    airflow_dag_processor:
+        build: airflow
+        command: ./scripts/start-dag-processor.sh
+        depends_on:
+            - airflow_apiserver
+        environment: *airflow-environment
+        healthcheck:
+            test: airflow jobs check --job-type DagProcessorJob --hostname "$$HOSTNAME"
             timeout: 90s
         volumes:
             - ./airflow/dags:/opt/airflow/dags
@@ -46,7 +61,5 @@ services:
             POSTGRES_PASSWORD: airflow
             POSTGRES_DB: airflow
         healthcheck:
-            test: pg_isready -U postgres
-        image: postgres:13-alpine
-
-version: '3.8'
+            test: pg_isready -U airflow
+        image: postgres:18-alpine

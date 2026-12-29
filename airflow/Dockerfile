@@ -1,9 +1,9 @@
-FROM apache/airflow:2.1.0
+FROM apache/airflow:3.4.1-python3.12
 
 ARG USER_ID=1000
 ARG GROUP_ID=1000
 
-ENV JAVA_HOME "/usr/lib/jvm/java-8-openjdk-amd64"
+ENV JAVA_HOME "/usr/lib/jvm/java-21-openjdk-amd64"
 ENV HADOOP_HOME "/opt/hadoop"
 ENV HIVE_HOME "/opt/hive"
 
@@ -17,34 +17,38 @@ ENV PYTHONPATH "${PYTHONPATH}:${AIRFLOW_HOME}/include"
 
 USER root
 
-RUN mkdir -p /usr/share/man/man1 \
-    && (echo "deb http://security.debian.org/debian-security stretch/updates main" >> /etc/apt/sources.list) \
-    && apt-get update \
+RUN apt-get update \
     && apt-get install --no-install-recommends --yes \
-        openjdk-8-jdk \
+        aria2 \
+        gzip \
+        libkrb5-dev \
+        openjdk-21-jdk-headless \
         libsasl2-dev \
         gcc \
         g++ \
     && apt-get clean \
-    && rm -rf -- /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/*
 
-RUN curl -O https://ftp.unicamp.br/pub/apache/hadoop/common/hadoop-3.2.2/hadoop-3.2.2.tar.gz \
-    && tar -xf hadoop-3.2.2.tar.gz \
-    && rm -rf hadoop-3.2.2.tar.gz \
-    && mv hadoop-3.2.2 ${HADOOP_HOME}
+RUN aria2c --max-connection-per-server=16 --split=16 --min-split-size=1M \
+        --file-allocation=none --max-tries=5 --retry-wait=2 \
+        --dir=/tmp --out=hadoop-3.5.0.tar.gz \
+        https://dlcdn.apache.org/hadoop/common/hadoop-3.5.0/hadoop-3.5.0.tar.gz \
+    && tar -xf /tmp/hadoop-3.5.0.tar.gz -C /opt \
+    && rm -rf /tmp/hadoop-3.5.0.tar.gz \
+    && mv /opt/hadoop-3.5.0 ${HADOOP_HOME}
 
-RUN curl -O https://ftp.cixug.es/apache/hive/hive-3.1.2/apache-hive-3.1.2-bin.tar.gz \
-    && tar -xf apache-hive-3.1.2-bin.tar.gz \
-    && rm -rf apache-hive-3.1.2-bin.tar.gz \
-    && mv apache-hive-3.1.2-bin ${HIVE_HOME} \
-    && rm ${HIVE_HOME}/lib/guava-19.0.jar \
-    && cp ${HADOOP_HOME}/share/hadoop/hdfs/lib/guava-27.0-jre.jar ${HIVE_HOME}/lib/
+RUN aria2c --max-connection-per-server=16 --split=16 --min-split-size=1M \
+        --file-allocation=none --max-tries=5 --retry-wait=2 \
+        --dir=/tmp --out=apache-hive-4.2.1-bin.tar.gz \
+        https://dlcdn.apache.org/hive/hive-4.2.1/apache-hive-4.2.1-bin.tar.gz \
+    && tar -xf /tmp/apache-hive-4.2.1-bin.tar.gz -C /opt \
+    && rm -rf /tmp/apache-hive-4.2.1-bin.tar.gz \
+    && mv /opt/apache-hive-4.2.1-bin ${HIVE_HOME}
 
 COPY scripts ./scripts
 
-RUN usermod --uid ${USER_ID} airflow \
-    && groupadd --gid ${GROUP_ID} airflow \
-    && usermod --gid ${GROUP_ID} airflow \
+RUN groupadd --gid ${GROUP_ID} airflow \
+    && usermod --uid ${USER_ID} --gid ${GROUP_ID} airflow \
     && chown --recursive airflow ${AIRFLOW_HOME} \
     && chmod +x ./scripts/*.sh
 
@@ -52,6 +56,6 @@ USER airflow
 
 COPY ./airflow.cfg ./airflow.cfg
 COPY ./requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir --user --requirement ./requirements.txt
+RUN pip install --no-cache-dir --requirement ./requirements.txt
 
 ENTRYPOINT [ "/bin/bash" ]

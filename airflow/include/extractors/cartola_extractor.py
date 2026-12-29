@@ -11,19 +11,19 @@ class CartolaExtractor(AbstractExtractor):
         self.base_url = "https://api.cartolafc.globo.com"
         self.path = path
 
-    def extract(self, execution_date):
-        self.extract_round_files(execution_date)
-        self.extract_static_files(execution_date)
+    def extract(self, logical_date):
+        self.extract_round_files(logical_date)
+        self.extract_static_files(logical_date)
         logging.info("Finishing...")
 
-    def extract_round_files(self, execution_date):
+    def extract_round_files(self, logical_date):
         endpoint_list = ["partidas", "atletas/pontuados"]
         max_rounds = 38
 
         for endpoint in endpoint_list:
             logging.info(f"Extracting data from {self.base_url}/{endpoint}...")
             normalized_name = endpoint.replace("/", "_")
-            folder = f"{self.path}/{execution_date.date()}/{normalized_name}"
+            folder = f"{self.path}/{logical_date.date()}/{normalized_name}"
 
             try:
                 for round in range(1, max_rounds + 1):
@@ -35,12 +35,12 @@ class CartolaExtractor(AbstractExtractor):
                 logging.info(f"Latest round of the season: {round-1}...")
                 break
 
-    def extract_static_files(self, execution_date):
+    def extract_static_files(self, logical_date):
         endpoint_list = ["posicoes", "clubes", "mercado/status", "atletas/mercado"]
         for endpoint in endpoint_list:
             download_url = f"{self.base_url}/{endpoint}"
             logging.info(f"Extracting data from {download_url}...")
 
             normalized_name = endpoint.replace("/", "_")
-            folder = f"{self.path}/{execution_date.date()}/{normalized_name}"
+            folder = f"{self.path}/{logical_date.date()}/{normalized_name}"
             self.save_file(download_url, folder, "1.json")

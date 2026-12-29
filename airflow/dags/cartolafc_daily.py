@@ -1,10 +1,8 @@
 import os
+from datetime import datetime, timedelta
 
-from airflow import DAG
-from airflow.utils.dates import days_ago
-from airflow.operators.python import PythonOperator
-
-from datahub_provider.entities import Dataset
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.sdk import DAG, Asset
 
 from include import DailyFactory
 from include.extractors import CartolaExtractor
@@ -27,8 +25,9 @@ with DAG(
     default_args=default_args,
     description="Run daily ingestion of CartolaFC to HDFS and Hive from REST API",
     max_active_runs=1,
-    schedule_interval="@daily",
-    start_date=days_ago(1),
+    schedule="@daily",
+    start_date=datetime.now() - timedelta(days=1),
+    catchup=True,
     tags=["Hive", "HDFS", "DataHub"],
 ) as dag:
     extractor = CartolaExtractor(path=_BRONZE_PATH)
@@ -42,8 +41,8 @@ with DAG(
     extraction_task = PythonOperator(
         task_id="api_extraction",
         python_callable=extractor.extract,
-        inlets={"datasets": [Dataset("http", clean_url)]},
-        outlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
+        inlets=[Asset(f"http://{clean_url}")],
+        outlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
     )
 
     for table_name, transform_method in transformer.dict_methods.items():
@@ -51,13 +50,11 @@ with DAG(
         transform_task = PythonOperator(
             task_id=f"transform_{table_name}",
             python_callable=transform_method,
-            inlets={"datasets": [Dataset("hdfs", _BRONZE_PATH.replace("/", "."))]},
-            outlets={
-                "datasets": [
-                    Dataset("hdfs", silver_table),
-                    Dataset("hive", silver_table),
-                ]
-            },
+            inlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
+            outlets=[
+                Asset(f"hdfs://{silver_table}"),
+                Asset(f"hive://{silver_table}"),
+            ],
         )
 
         extraction_task >> transform_task

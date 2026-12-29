@@ -8,11 +8,11 @@ from airflow.providers.apache.hdfs.hooks.hdfs import HDFSHook
 
 
 class AbstractTransformer(ABC):
-    def __init__(self, input_path, output_path="", schema_path="", execution_date=None):
+    def __init__(self, input_path, output_path="", schema_path="", logical_date=None):
         self.input_path = input_path
         self.output_path = output_path
         self.schema_path = schema_path
-        self.execution_date = execution_date
+        self.logical_date = logical_date
         self.schema = {}
         self.dict_methods = {
             "scouts": self.get_scouts,
@@ -24,7 +24,7 @@ class AbstractTransformer(ABC):
 
         if schema_path:
             self.schema = self.get_schema()
-        if execution_date:
+        if logical_date:
             self.remote_path = self.get_remote_path()
 
     def get_schema(self):
@@ -35,7 +35,7 @@ class AbstractTransformer(ABC):
 
     def get_remote_path(self):
         hdfs = self.get_conn()
-        date = self.execution_date.date()
+        date = self.logical_date.date()
         return f"{hdfs}/{self.input_path}/{date}"
 
     def get_resultado(self, row):
@@ -54,12 +54,12 @@ class AbstractTransformer(ABC):
         # select and cast columns
         for column, properties in self.schema[schema].items():
             if properties['type'] in ["int64", "float64"]:
-                df[column].fillna(0, inplace=True)
+                df[column] = df[column].fillna(0)
 
             df[column] = df[column].astype(properties['type'])
 
-            if properties['type'] in ["str"]:
-                df[column].fillna("INDEFINIDO", inplace=True)
+            if properties['type'] in ["str", "string"]:
+                df[column] = df[column].fillna("INDEFINIDO")
 
         df = df[list(self.schema[schema].keys())]
         df.columns = df.columns.str.lower()
@@ -102,7 +102,10 @@ class AbstractTransformer(ABC):
             "nome": "Bragantino - SP",
             "abreviacao": "BGT",
         }
-        clubes_df = clubes_df.append(bragantino, ignore_index=True)
+        clubes_df = pd.concat(
+            [clubes_df, pd.DataFrame([bragantino])],
+            ignore_index=True,
+        )
         return clubes_df
 
     def get_posicoes(self):

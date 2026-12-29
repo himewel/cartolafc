@@ -38,6 +38,10 @@
         <value>NONE</value>
     </property>
     <property>
+        <name>hive.execution.engine</name>
+        <value>mr</value>
+    </property>
+    <property>
         <name>auto.convert.join</name>
         <value>true</value>
     </property>
