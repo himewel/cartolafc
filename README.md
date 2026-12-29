@@ -14,13 +14,14 @@
 
 This project builds a data lake and data warehouse from [Cartola FC](https://cartola.globo.com/) data (a fantasy football game based on the Brazilian national football championship). The stack includes:
 
-| Service | Role |
-| --- | --- |
-| **Airflow** | Schedules and orchestrates ingestion pipelines |
-| **Hadoop (HDFS)** | Stores bronze, silver, and gold data layers |
-| **Hive** | SQL engine and warehouse over HDFS |
-| **DataHub** | Metadata catalog and data lineage |
-| **Superset** | Dashboards and ad-hoc querying |
+| Service | Version | Role |
+| --- | --- | --- |
+| **Airflow** | 3.4.1 | Schedules and orchestrates ingestion pipelines |
+| **Hadoop (HDFS)** | 3.5.0 | Stores bronze, silver, and gold data layers |
+| **Hive** | 4.2.1 | SQL engine and warehouse over HDFS |
+| **PostgreSQL** | 18 | Airflow metadata database and Hive metastore |
+| **DataHub** | 0.8.6 | Metadata catalog and data lineage |
+| **Superset** | — | Dashboards and ad-hoc querying |
 
 Data flows through three HDFS layers:
 
@@ -30,13 +31,13 @@ Data flows through three HDFS layers:
 
 ## Prerequisites
 
-- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/) (v1 `docker-compose` or v2 `docker compose`)
+- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/) v2 (`docker compose`)
 - At least 8 GB of free RAM recommended (the DataHub stack is memory-intensive)
 - Ports `8020`, `8080`, `8088`, `9002`, `9870`, `10000`, and `10002` available on the host
 
 ## How to start
 
-Services are defined in compose files at the project root. Use `quickstart.sh` for convenience, or run `docker-compose` directly.
+Services are defined in compose files at the project root. Use `quickstart.sh` for convenience, or run `docker compose` directly.
 
 ### All services
 
@@ -49,7 +50,7 @@ bash quickstart.sh
 Equivalent manual command:
 
 ```shell
-docker-compose \
+docker compose \
     --file docker-compose.airflow.yaml \
     --file docker-compose.hive.yaml \
     --file docker-compose.datahub.yaml \
@@ -66,7 +67,7 @@ bash quickstart.sh airflow
 ```
 
 ```shell
-docker-compose \
+docker compose \
     --file docker-compose.airflow.yaml \
     --file docker-compose.hive.yaml \
     --file docker-compose.datahub.yaml \
@@ -82,7 +83,7 @@ bash quickstart.sh superset
 ```
 
 ```shell
-docker-compose \
+docker compose \
     --file docker-compose.superset.yaml \
     --file docker-compose.hive.yaml \
     --file docker-compose.datahub.yaml \
@@ -101,7 +102,7 @@ On first boot, containers run health checks and one-time setup jobs (Hive table 
 
 | Service | URL | Default credentials |
 | --- | --- | --- |
-| Airflow | http://localhost:8080 | `admin` / `admin` |
+| Airflow API server | http://localhost:8080 | `admin` / `admin` |
 | DataHub | http://localhost:9002 | — |
 | Hadoop NameNode | http://localhost:9870 | — |
 | HiveServer2 | http://localhost:10002 | — |
@@ -113,7 +114,7 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 
 ```
 .
-├── airflow/          # DAGs, extractors, transformers, and Airflow image
+├── airflow/          # DAGs, extractors, transformers, requirements.txt, and Airflow image
 ├── config/           # Hadoop and Hive site configuration
 ├── datahub/          # MySQL initialization for DataHub
 ├── docs/             # Architecture diagrams, screenshots, and sample SQL
@@ -125,6 +126,8 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 ```
 
 ## Airflow pipelines
+
+Airflow 3 runs as an API server, scheduler, and DAG processor. Python packages are pinned in [`airflow/requirements.txt`](./airflow/requirements.txt).
 
 Two DAGs orchestrate ingestion:
 
