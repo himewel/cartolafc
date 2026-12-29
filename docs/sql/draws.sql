@@ -1,3 +1,3 @@
 SELECT COUNT(1)
-FROM trusted.partidas
+FROM gold.partidas
 WHERE resultado = 'Empate'
