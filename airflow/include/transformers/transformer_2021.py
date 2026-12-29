@@ -8,7 +8,7 @@ from . import AbstractTransformer
 
 
 class Transformer2021(AbstractTransformer):
-    def get_scouts(self, next_execution_date):
+    def get_scouts(self, data_interval_end):
         scouts_df = pd.DataFrame()
         str_search = f"{self.remote_path}/atletas_pontuados/*.json"
         logging.info(f"Searching for files in {str_search}...")
@@ -56,7 +56,7 @@ class Transformer2021(AbstractTransformer):
             inplace=True,
         )
 
-        partidas_df = self.get_partidas(next_execution_date)
+        partidas_df = self.get_partidas(data_interval_end)
         columns_to_get = ["partidaID", "rodada", "temporada"]
         mandantes = partidas_df[columns_to_get + ["clubeMandanteID"]].rename(
             columns={"clubeMandanteID": "clubeID"}
@@ -76,7 +76,7 @@ class Transformer2021(AbstractTransformer):
         logging.info(f"Shape: {scouts_df.shape}")
         return scouts_df
 
-    def get_partidas(self, next_execution_date):
+    def get_partidas(self, data_interval_end):
         partidas_df = pd.DataFrame()
         str_search = f"{self.remote_path}/partidas/*.json"
         logging.info(f"Searching for files in {str_search}...")
@@ -99,7 +99,7 @@ class Transformer2021(AbstractTransformer):
             utc=True,
             unit="s",
         ).dt.tz_convert("America/Sao_Paulo")
-        partidas_df = partidas_df[partidas_df.timestamp < next_execution_date]
+        partidas_df = partidas_df[partidas_df.timestamp < data_interval_end]
         partidas_df.reset_index(drop=True, inplace=True)
 
         partidas_df.rename(

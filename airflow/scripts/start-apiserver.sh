@@ -6,7 +6,7 @@ while ! nc -z airflow_postgres 5432; do
 done
 
 echo "Setting up meta database..."
-airflow db upgrade
+airflow db migrate
 
 echo "Creating default user..."
 airflow users create \
@@ -17,8 +17,5 @@ airflow users create \
     --lastname Name \
     --email name@domain.com
 
-echo "Clear old .err and .pid files..."
-rm $AIRFLOW_HOME/*.pid $AIRFLOW_HOME/*.err
-
 echo "Starting service..."
-airflow webserver
+airflow api-server

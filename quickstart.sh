@@ -5,7 +5,7 @@ mode=$1
 case "$mode" in
     airflow)
         echo "Starting Apache Airflow services..."
-        docker-compose \
+        docker compose \
             --file docker-compose.airflow.yaml \
             --file docker-compose.datahub.yaml \
             --file docker-compose.hive.yaml \
@@ -14,7 +14,7 @@ case "$mode" in
 
     superset)
         echo "Starting Apache Superset services..."
-        docker-compose \
+        docker compose \
             --file docker-compose.datahub.yaml \
             --file docker-compose.hive.yaml \
             --file docker-compose.superset.yaml \
@@ -23,7 +23,7 @@ case "$mode" in
 
     stop)
         echo "Stopping services..."
-        docker-compose \
+        docker compose \
             --file docker-compose.airflow.yaml \
             --file docker-compose.datahub.yaml \
             --file docker-compose.hive.yaml \
@@ -38,7 +38,7 @@ case "$mode" in
 
     *)
         echo "Starting all services..."
-        docker-compose \
+        docker compose \
             --file docker-compose.airflow.yaml \
             --file docker-compose.superset.yaml \
             --file docker-compose.hive.yaml \

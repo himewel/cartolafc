@@ -15,12 +15,12 @@ class GithubExtractor(AbstractExtractor):
         self.path = path
 
     def extract(self, mode, **kwargs):
-        execution_date = kwargs["execution_date"]
+        logical_date = kwargs["logical_date"]
 
         if mode == "static":
-            self.extract_static_files(execution_date)
+            self.extract_static_files(logical_date)
         elif mode == "dynamic":
-            self.extract_dynamic_files(execution_date)
+            self.extract_dynamic_files(logical_date)
 
     def normalize_filename(self, blob_name, year=""):
         normalized_name = blob_name.replace(year, "")
@@ -29,7 +29,7 @@ class GithubExtractor(AbstractExtractor):
         normalized_name = "_".join([x for x in normalized_name.split("_") if x])
         return normalized_name
 
-    def extract_static_files(self, execution_date):
+    def extract_static_files(self, logical_date):
         response = requests.get(self.base_url)
         blob_list = json.loads(response.text)
 
@@ -38,13 +38,13 @@ class GithubExtractor(AbstractExtractor):
             if blob["name"].endswith(".csv"):
                 normalized_name = self.normalize_filename(blob["name"])
 
-                folder = f"{self.path}/{execution_date.date()}/{normalized_name}"
+                folder = f"{self.path}/{logical_date.date()}/{normalized_name}"
                 filename = "1.csv"
                 self.save_file(blob["download_url"], folder, filename)
         logging.info("Success...")
 
-    def extract_dynamic_files(self, execution_date):
-        response = requests.get(f"{self.base_url}/{execution_date.year}")
+    def extract_dynamic_files(self, logical_date):
+        response = requests.get(f"{self.base_url}/{logical_date.year}")
         blob_list = json.loads(response.text)
 
         logging.info("Starting extraction...")
@@ -52,7 +52,7 @@ class GithubExtractor(AbstractExtractor):
             if blob["name"].endswith(".csv"):
                 normalized_name = self.normalize_filename(
                     blob_name=blob["name"],
-                    year=str(execution_date.year),
+                    year=str(logical_date.year),
                 )
 
                 if normalized_name.startswith("rodada"):
@@ -61,7 +61,7 @@ class GithubExtractor(AbstractExtractor):
                 else:
                     suffix = "1"
 
-                folder = f"{self.path}/{execution_date.date()}/{normalized_name}"
+                folder = f"{self.path}/{logical_date.date()}/{normalized_name}"
                 filename = f"{suffix}.csv"
                 self.save_file(blob["download_url"], folder, filename)
         logging.info("Success...")

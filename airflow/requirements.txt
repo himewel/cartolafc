@@ -1,6 +1,11 @@
-acryl-datahub[hive]==0.8.6.3
-apache-airflow-providers-apache-hdfs==2.0.0
-apache-airflow-providers-apache-hive==2.0.0
-confluent-kafka==1.7.0
-fastavro==1.4.4
-fsspec==2021.7.0
+acryl-datahub==1.9.0.8
+apache-airflow==3.4.1
+apache-airflow-providers-apache-hdfs==4.15.0
+apache-airflow-providers-apache-hive==10.0.0
+apache-airflow-providers-fab==3.12.0
+apache-airflow-providers-standard==1.22.1
+fsspec==2026.9.0
+impyla==0.24.0
+pure-sasl==0.6.2
+sqlglot==30.22.0
+thrift-sasl==0.4.3

@@ -34,5 +34,3 @@ services:
             - SUPERSET_SQL_ALCHEMY=postgresql+psycopg2://superset:superset@superset_postgres:5432/superset
         volumes:
             - ./superset/dashboards:/opt/superset/dashboards
-
-version: '3.8'

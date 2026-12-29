@@ -66,7 +66,7 @@ services:
             POSTGRES_DB: hive
         healthcheck:
             test: pg_isready -U postgres
-        image: postgres:13-alpine
+        image: postgres:18-alpine
 
     hive_setup:
         build: hive
@@ -75,5 +75,3 @@ services:
             - hive
         volumes:
             - ./config:/etc/hive
-
-version: '3.8'
