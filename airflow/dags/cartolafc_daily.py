@@ -9,6 +9,8 @@ from include.extractors import CartolaExtractor
 
 _BRONZE_PATH = "bronze/daily"
 _SILVER_PATH = "silver"
+_HDFS_ASSET_PREFIX = "hdfs://hadoop:8020"
+_HIVE_ASSET_PREFIX = "hive://hive:10000"
 
 _AIRFLOW_HOME = os.getenv("AIRFLOW_HOME", ".")
 _INCLUDE_PATH = f"{_AIRFLOW_HOME}/include"
@@ -42,18 +44,17 @@ with DAG(
         task_id="api_extraction",
         python_callable=extractor.extract,
         inlets=[Asset(f"http://{clean_url}")],
-        outlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
+        outlets=[Asset(f"{_HDFS_ASSET_PREFIX}/{_BRONZE_PATH}")],
     )
 
     for table_name, transform_method in transformer.dict_methods.items():
-        silver_table = f"silver.{table_name}"
         transform_task = PythonOperator(
             task_id=f"transform_{table_name}",
             python_callable=transform_method,
-            inlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
+            inlets=[Asset(f"{_HDFS_ASSET_PREFIX}/{_BRONZE_PATH}")],
             outlets=[
-                Asset(f"hdfs://{silver_table}"),
-                Asset(f"hive://{silver_table}"),
+                Asset(f"{_HDFS_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
+                Asset(f"{_HIVE_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
             ],
         )
 
