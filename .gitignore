@@ -4,6 +4,10 @@
 **/__pycache__
 venv/*
 
+# airflow
+airflow/logs/*
+!airflow/logs/.gitkeep
+
 # hadoop
 hadoop/dfs/data/*
 hadoop/dfs/name/*
