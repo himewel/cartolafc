@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-echo "Waiting postgres to launch on airflow_postgres:5432..."
-while ! nc -z airflow_postgres 5432; do
+echo "Waiting postgres to launch on postgres:5432..."
+while ! nc -z postgres 5432; do
     sleep 1
 done
 

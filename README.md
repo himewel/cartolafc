@@ -53,8 +53,8 @@ This project builds a data lake and data warehouse from [Cartola FC](https://car
 | **Airflow** | 3.4.1 | Schedules and orchestrates ingestion pipelines |
 | **Hadoop (HDFS)** | 3.5.0 | Stores bronze, silver, and gold data layers |
 | **Hive** | 4.2.1 | SQL engine and warehouse over HDFS |
-| **PostgreSQL** | 18 | Airflow metadata database and Hive metastore |
-| **DataHub** | 0.8.6 | Metadata catalog and data lineage |
+| **PostgreSQL** | 18 | Shared metadata database for Airflow, Hive, Superset, and DataHub, with `pg_partman` for DataHub pgQueue |
+| **DataHub** | 1.10.0 | Metadata catalog and data lineage |
 | **Superset** | — | Dashboards and ad-hoc querying |
 
 Data flows through three HDFS layers:
@@ -82,7 +82,17 @@ Starts Airflow, Hadoop, Hive, DataHub, and Superset:
 make
 ```
 
-`make help` lists the other targets, including `make download` and `make build`.
+`make help` lists the other targets, including `make postgres`, `make download`, and `make build`.
+
+### Shared PostgreSQL
+
+Starts the PostgreSQL instance used by Airflow, Hive, Superset, and DataHub. The image is PostgreSQL 18 on Alpine with `pg_partman` built in, so DataHub can keep its event queue in the `datahub` database:
+
+```shell
+make postgres
+```
+
+`make`, `make airflow`, and `make superset` start this instance first.
 
 ### Operational stack (pipelines only)
 
@@ -113,7 +123,7 @@ On first boot, containers run health checks and one-time setup jobs (Hive table 
 | Service | URL | Default credentials |
 | --- | --- | --- |
 | Airflow API server | http://localhost:8080 | `admin` / `admin` |
-| DataHub | http://localhost:9002 | — |
+| DataHub | http://localhost:9002 | `datahub` / `datahub` |
 | Hadoop NameNode | http://localhost:9870 | — |
 | HiveServer2 | http://localhost:10002 | — |
 | Superset | http://localhost:8088 | `admin` / `admin` |
@@ -126,11 +136,11 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 .
 ├── airflow/          # DAGs, extractors, transformers, requirements.txt, and Airflow image
 ├── config/           # Hadoop and Hive site configuration
-├── datahub/          # MySQL initialization for DataHub
 ├── docs/             # Dashboard, catalog, and lineage screenshots
 ├── hadoop/           # HDFS namenode/datanode image and setup scripts
 ├── hive/             # Hive metastore/server image and DDL scripts
 ├── knowledge/        # OKF warehouse knowledge, including canonical SQL
+├── postgres/         # Shared PostgreSQL image and init script
 ├── superset/         # Superset image, dashboards, and lineage ingestion
 ├── docker-compose.*.yaml
 └── Makefile          # Download archives, build images, and start services
@@ -138,7 +148,7 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 
 ## Airflow pipelines
 
-Airflow 3 runs as an API server, scheduler, and DAG processor. Python packages are pinned in [`airflow/requirements.txt`](./airflow/requirements.txt).
+Airflow 3 runs as an API server, scheduler, and DAG processor. Python packages are pinned in [`airflow/requirements.txt`](./airflow/requirements.txt). The DataHub Airflow plugin publishes DAG structure, task runs, and inlet/outlet lineage to DataHub.
 
 Two DAGs orchestrate ingestion:
 

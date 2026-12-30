@@ -49,7 +49,7 @@ services:
                 dist: .dist
         command: ./start-hiveserver2.sh
         depends_on:
-            hive_postgres:
+            postgres:
                 condition: service_healthy
             hive_metastore:
                 condition: service_healthy
@@ -74,21 +74,14 @@ services:
                 dist: .dist
         command: ./start-metastore.sh
         depends_on:
-            - hive_postgres
-            - hadoop_datanode
+            postgres:
+                condition: service_healthy
+            hadoop_datanode:
+                condition: service_healthy
         healthcheck:
             test: nc -z localhost 9083
         volumes:
             - ./config:/etc/hive
-
-    hive_postgres:
-        environment:
-            POSTGRES_USER: hive
-            POSTGRES_PASSWORD: hive
-            POSTGRES_DB: hive
-        healthcheck:
-            test: pg_isready -U postgres
-        image: postgres:18-alpine
 
     hive_setup:
         build:

@@ -34,7 +34,7 @@ RUN pip install \
     --quiet \
     --no-cache-dir \
         pyhive[hive]==0.6.4 \
-        acryl-datahub[superset]
+        acryl-datahub[superset]==1.9.0.8
 
 ENTRYPOINT [ "/bin/bash", "-c" ]
 CMD [ "${SUPERSET_HOME}/start-superset.sh" ]

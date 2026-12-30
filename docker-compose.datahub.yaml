@@ -2,130 +2,134 @@ networks:
     default:
         name: cartolafc_network
 
+x-datahub-version: &datahub-version v1.10.0
+
+x-datahub-token-service: &datahub-token-service
+    DATAHUB_TOKEN_SERVICE_SIGNING_KEY: 6kduyF9AadGy5ue00qNkRZphQveuogwmM6PGqq2Yavo=
+    DATAHUB_TOKEN_SERVICE_SALT: CMIs4Ww+rt8R5MFFIVOAr1MHkaKBrKgn6TxGVQhYtv4=
+    DATAHUB_SYSTEM_CLIENT_SECRET: JohnSnowKnowsNothing
+
+x-datahub-storage: &datahub-storage
+    EBEAN_DATASOURCE_USERNAME: datahub
+    EBEAN_DATASOURCE_PASSWORD: datahub
+    EBEAN_DATASOURCE_HOST: postgres:5432
+    EBEAN_DATASOURCE_URL: jdbc:postgresql://postgres:5432/datahub
+    EBEAN_DATASOURCE_DRIVER: org.postgresql.Driver
+    DATAHUB_MESSAGING_TRANSPORT: pgqueue
+    DATAHUB_PGQUEUE_ENABLED: "true"
+    DATAHUB_PGQUEUE_MAINTENANCE_CRON_ENABLED: "false"
+    KAFKA_SCHEMAREGISTRY_URL: http://datahub-gms:8080/schema-registry/api/
+    SCHEMA_REGISTRY_TYPE: INTERNAL
+    ELASTICSEARCH_HOST: search
+    ELASTICSEARCH_PORT: 9200
+    ELASTICSEARCH_PROTOCOL: http
+    ELASTICSEARCH_USE_SSL: "false"
+    ELASTICSEARCH_IMPLEMENTATION: opensearch
+    ELASTICSEARCH_INDEX_BUILDER_MAPPINGS_REINDEX: "true"
+    ELASTICSEARCH_INDEX_BUILDER_SETTINGS_REINDEX: "true"
+    GRAPH_SERVICE_IMPL: elasticsearch
+    ENTITY_REGISTRY_CONFIG_PATH: /datahub/datahub-gms/resources/entity-registry.yml
+
 services:
-    broker:
-        depends_on:
-            - zookeeper
+    opensearch:
+        hostname: search
+        image: opensearchproject/opensearch:3.7.0
         environment:
-            - KAFKA_BROKER_ID=1
-            - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
-            - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-            - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://broker:29092,PLAINTEXT_HOST://localhost:9092
-            - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
-            - KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0
-            - KAFKA_HEAP_OPTS=-Xms256m -Xmx256m
-        image: confluentinc/cp-kafka:5.4.0
+            discovery.type: single-node
+            DISABLE_SECURITY_PLUGIN: "true"
+            OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m -Dlog4j2.formatMsgNoLookups=true
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sS --fail 'http://search:9200/_cluster/health?wait_for_status=yellow&timeout=0s'"]
+            interval: 5s
+            timeout: 15s
+            retries: 12
+            start_period: 60s
+        mem_limit: 1g
+        volumes:
+            - datahub_opensearch:/usr/share/opensearch/data
+
+    datahub-system-update:
+        hostname: datahub-system-update
+        image: acryldata/datahub-upgrade:v1.10.0
+        command: ["-u", "SystemUpdate"]
+        depends_on:
+            postgres:
+                condition: service_healthy
+            opensearch:
+                condition: service_healthy
+        environment:
+            <<: [*datahub-storage, *datahub-token-service]
+            DATAHUB_SQL_SETUP_ENABLED: "true"
+            DATAHUB_PRECREATE_TOPICS: "false"
+            SKIP_KAFKA_CHECK: "true"
+            CREATE_USER: "false"
+            CREATE_USER_USERNAME: datahub
+            CREATE_USER_PASSWORD: datahub
+            DATAHUB_GMS_HOST: datahub-gms
+            DATAHUB_GMS_PORT: 8080
+            SCHEMA_REGISTRY_SYSTEM_UPDATE: "true"
+            USE_CONFLUENT_SCHEMA_REGISTRY: "false"
+            ELASTICSEARCH_INDEX_BUILDER_REFRESH_INTERVAL_SECONDS: 3
+            ZDU_STAGE_10: "true"
+            ZDU_STAGE_20: "true"
+
+    datahub-gms:
+        hostname: datahub-gms
+        image: acryldata/datahub-gms:v1.10.0
+        depends_on:
+            datahub-system-update:
+                condition: service_completed_successfully
+        environment:
+            <<: [*datahub-storage, *datahub-token-service]
+            DATAHUB_SERVER_TYPE: quickstart
+            DATAHUB_TELEMETRY_ENABLED: "false"
+            METADATA_SERVICE_AUTH_ENABLED: "false"
+            MCP_SERVER_ENABLED: "false"
+            SKIP_KAFKA_CHECK: "true"
+            MAE_CONSUMER_ENABLED: "true"
+            MCE_CONSUMER_ENABLED: "true"
+            PE_CONSUMER_ENABLED: "true"
+            UI_INGESTION_ENABLED: "true"
+            ENTITY_SERVICE_ENABLE_RETENTION: "true"
+            JAVA_OPTS: -Xms1g -Xmx1g -Dhazelcast.wait.seconds.before.join=0
+            ZDU_STAGE_10: "true"
+            ZDU_STAGE_20: "true"
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sS --fail http://datahub-gms:8080/health"]
+            interval: 5s
+            timeout: 5s
+            retries: 24
+            start_period: 90s
+        mem_limit: 2g
 
     datahub-frontend-react:
+        hostname: datahub-frontend-react
+        image: acryldata/datahub-frontend-react:v1.10.0
         depends_on:
-            - datahub-gms
+            datahub-gms:
+                condition: service_healthy
         environment:
-            - DATAHUB_GMS_HOST=datahub-gms
-            - DATAHUB_GMS_PORT=8080
-            - DATAHUB_SECRET=YouKnowNothing
-            - DATAHUB_APP_VERSION=1.0
-            - DATAHUB_PLAY_MEM_BUFFER_SIZE=10MB
-            - JAVA_OPTS=-Xms512m -Xmx512m -Dhttp.port=9002
-                -Dconfig.file=datahub-frontend/conf/application.conf
-                -Djava.security.auth.login.config=datahub-frontend/conf/jaas.conf
-                -Dlogback.configurationFile=datahub-frontend/conf/logback.xml
-                -Dlogback.debug=false -Dpidfile.path=/dev/null
-            - KAFKA_BOOTSTRAP_SERVER=broker:29092
-            - DATAHUB_TRACKING_TOPIC=DataHubUsageEvent_v1
-            - ELASTIC_CLIENT_HOST=elasticsearch
-            - ELASTIC_CLIENT_PORT=9200
-        image: linkedin/datahub-frontend-react:v0.8.6
+            DATAHUB_GMS_HOST: datahub-gms
+            DATAHUB_GMS_PORT: 8080
+            DATAHUB_SECRET: 16b94f2ee8ef88aeb7d8538947020e096b03d94a96969af8e7b5ca35a86cb992
+            DATAHUB_APP_VERSION: *datahub-version
+            DATAHUB_PLAY_MEM_BUFFER_SIZE: 10MB
+            DATAHUB_SYSTEM_CLIENT_SECRET: JohnSnowKnowsNothing
+            DATAHUB_TRACKING_TOPIC: DataHubUsageEvent_v1
+            DATAHUB_MESSAGING_TRANSPORT: pgqueue
+            SKIP_KAFKA_CHECK: "true"
+            ELASTIC_CLIENT_HOST: search
+            ELASTIC_CLIENT_PORT: 9200
+            JAVA_OPTS: -Xms512m -Xmx512m -Dhttp.port=9002 -Dconfig.file=datahub-frontend/conf/application.conf -Djava.security.auth.login.config=datahub-frontend/conf/jaas.conf -Dlogback.configurationFile=datahub-frontend/conf/logback.xml -Dlogback.debug=false -Dpidfile.path=/dev/null
+        healthcheck:
+            test: ["CMD-SHELL", "curl -sS --fail http://localhost:9002/admin >/dev/null || curl -sS --fail http://localhost:9002 >/dev/null"]
+            interval: 10s
+            timeout: 5s
+            retries: 18
+            start_period: 60s
         mem_limit: 512m
         ports:
             - 9002:9002
 
-    datahub-gms:
-        depends_on:
-            - mysql
-        environment:
-            - DATASET_ENABLE_SCSI=false
-            - EBEAN_DATASOURCE_USERNAME=datahub
-            - EBEAN_DATASOURCE_PASSWORD=datahub
-            - EBEAN_DATASOURCE_HOST=mysql:3306
-            - EBEAN_DATASOURCE_URL=jdbc:mysql://mysql:3306/datahub?verifyServerCertificate=false&useSSL=true&useUnicode=yes&characterEncoding=UTF-8
-            - EBEAN_DATASOURCE_DRIVER=com.mysql.jdbc.Driver
-            - KAFKA_BOOTSTRAP_SERVER=broker:29092
-            - KAFKA_SCHEMAREGISTRY_URL=http://schema-registry:8081
-            - ELASTICSEARCH_HOST=elasticsearch
-            - ELASTICSEARCH_PORT=9200
-            - GRAPH_SERVICE_IMPL=elasticsearch
-            - JAVA_OPTS=-Xms1g -Xmx1g
-            - ENTITY_REGISTRY_CONFIG_PATH=/datahub/datahub-gms/resources/entity-registry.yml
-            - MAE_CONSUMER_ENABLED=true
-            - MCE_CONSUMER_ENABLED=true
-        image: linkedin/datahub-gms:v0.8.6
-        mem_limit: 512m
-
-    elasticsearch:
-        environment:
-            - discovery.type=single-node
-            - xpack.security.enabled=false
-            - ES_JAVA_OPTS=-Xms256m -Xmx256m
-        healthcheck:
-            retries: 4
-            start_period: 2m
-            test:
-                - CMD-SHELL
-                - curl -sS --fail 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=0s' || exit 1
-        image: elasticsearch:7.9.3
-        mem_limit: 1g
-
-    elasticsearch-setup:
-        depends_on:
-            - elasticsearch
-        environment:
-            - ELASTICSEARCH_HOST=elasticsearch
-            - ELASTICSEARCH_PORT=9200
-            - ELASTICSEARCH_PROTOCOL=http
-        image: linkedin/datahub-elasticsearch-setup:v0.8.6
-
-    kafka-setup:
-        depends_on:
-            - broker
-            - schema-registry
-        environment:
-            - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
-            - KAFKA_BOOTSTRAP_SERVER=broker:29092
-        image: linkedin/datahub-kafka-setup:v0.8.6
-
-    mysql:
-        command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
-        environment:
-            - MYSQL_DATABASE=datahub
-            - MYSQL_USER=datahub
-            - MYSQL_PASSWORD=datahub
-            - MYSQL_ROOT_PASSWORD=datahub
-        image: mysql:5.7
-        volumes:
-            - ./datahub/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
-
-    mysql-setup:
-        depends_on:
-            - mysql
-        environment:
-            - MYSQL_HOST=mysql
-            - MYSQL_PORT=3306
-            - MYSQL_USERNAME=datahub
-            - MYSQL_PASSWORD=datahub
-            - DATAHUB_DB_NAME=datahub
-        image: acryldata/datahub-mysql-setup:v0.8.6
-
-    schema-registry:
-        depends_on:
-            - zookeeper
-            - broker
-        environment:
-            - SCHEMA_REGISTRY_HOST_NAME=schemaregistry
-            - SCHEMA_REGISTRY_KAFKASTORE_CONNECTION_URL=zookeeper:2181
-        image: confluentinc/cp-schema-registry:5.4.0
-
-    zookeeper:
-        environment:
-            - ZOOKEEPER_CLIENT_PORT=2181
-            - ZOOKEEPER_TICK_TIME=2000
-        image: confluentinc/cp-zookeeper:5.4.0
+volumes:
+    datahub_opensearch:
