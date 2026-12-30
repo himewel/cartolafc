@@ -1,48 +1,16 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-mode=$1
+mode=${1:-}
 
 case "$mode" in
-    airflow)
-        echo "Starting Apache Airflow services..."
-        docker compose \
-            --file docker-compose.airflow.yaml \
-            --file docker-compose.datahub.yaml \
-            --file docker-compose.hive.yaml \
-            up --detach
+    airflow|superset|stop|help)
+        exec make "$mode"
         ;;
-
-    superset)
-        echo "Starting Apache Superset services..."
-        docker compose \
-            --file docker-compose.datahub.yaml \
-            --file docker-compose.hive.yaml \
-            --file docker-compose.superset.yaml \
-            up --detach
+    "")
+        exec make up
         ;;
-
-    stop)
-        echo "Stopping services..."
-        docker compose \
-            --file docker-compose.airflow.yaml \
-            --file docker-compose.datahub.yaml \
-            --file docker-compose.hive.yaml \
-            --file docker-compose.superset.yaml \
-            stop
-        ;;
-
-    help)
-        echo "Choose a group of services to start [airflow|superset|stop]..."
-        echo "An empty param will start Airflow, Superset, Datahub, Hive and Hadoop together"
-        ;;
-
     *)
-        echo "Starting all services..."
-        docker compose \
-            --file docker-compose.airflow.yaml \
-            --file docker-compose.superset.yaml \
-            --file docker-compose.hive.yaml \
-            --file docker-compose.datahub.yaml \
-            up --detach
+        exec make help
         ;;
 esac

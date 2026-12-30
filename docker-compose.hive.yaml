@@ -4,7 +4,10 @@ networks:
 
 services:
     hadoop:
-        build: hadoop
+        build:
+            context: hadoop
+            additional_contexts:
+                dist: .dist
         healthcheck:
             test: wget --spider localhost:9870 || exit 1
             timeout: 90s
@@ -15,7 +18,10 @@ services:
             - ./config:/etc/hadoop
 
     hadoop_datanode:
-        build: hadoop
+        build:
+            context: hadoop
+            additional_contexts:
+                dist: .dist
         command: hdfs datanode
         healthcheck:
             test: wget --spider localhost:9864 || exit 1
@@ -26,7 +32,10 @@ services:
             - ./config:/etc/hadoop
 
     hadoop_setup:
-        build: hadoop
+        build:
+            context: hadoop
+            additional_contexts:
+                dist: .dist
         command: ./start-folders.sh
         depends_on:
             - hadoop_datanode
@@ -34,14 +43,24 @@ services:
             - ./config:/etc/hadoop
 
     hive:
-        build: hive
-        command: hive --service hiveserver2
+        build:
+            context: hive
+            additional_contexts:
+                dist: .dist
+        command: ./start-hiveserver2.sh
         depends_on:
-            - hive_postgres
-            - hive_metastore
-            - hadoop_datanode
+            hive_postgres:
+                condition: service_healthy
+            hive_metastore:
+                condition: service_healthy
+            hadoop_datanode:
+                condition: service_healthy
         healthcheck:
-            test: nc -z localhost 10000
+            test: ["CMD", "./healthcheck.sh"]
+            interval: 10s
+            timeout: 10s
+            retries: 12
+            start_period: 90s
         ports:
             - 10000:10000
             - 10002:10002
@@ -49,7 +68,10 @@ services:
             - ./config:/etc/hive
 
     hive_metastore:
-        build: hive
+        build:
+            context: hive
+            additional_contexts:
+                dist: .dist
         command: ./start-metastore.sh
         depends_on:
             - hive_postgres
@@ -69,9 +91,13 @@ services:
         image: postgres:18-alpine
 
     hive_setup:
-        build: hive
+        build:
+            context: hive
+            additional_contexts:
+                dist: .dist
         command: ./start-tables.sh
         depends_on:
-            - hive
+            hive:
+                condition: service_healthy
         volumes:
             - ./config:/etc/hive

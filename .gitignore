@@ -14,6 +14,12 @@ hadoop/dfs/name/*
 !hadoop/dfs/data/.gitkeep
 !hadoop/dfs/name/.gitkeep
 
+# hive
+config/*.pid
+
+# downloaded Hadoop/Hive/JDBC artifacts
+.dist/
+
 # data files
 **/*.csv
 **/*.parquet

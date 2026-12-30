@@ -13,7 +13,10 @@ x-airflow-environment: &airflow-environment
 
 services:
     airflow_apiserver:
-        build: airflow
+        build:
+            context: airflow
+            additional_contexts:
+                dist: .dist
         command: ./scripts/start-apiserver.sh
         depends_on:
             - airflow_postgres
@@ -30,7 +33,10 @@ services:
             - ./config:/etc/hadoop
 
     airflow_scheduler:
-        build: airflow
+        build:
+            context: airflow
+            additional_contexts:
+                dist: .dist
         hostname: airflow_scheduler
         command: ./scripts/start-scheduler.sh
         depends_on:
@@ -46,7 +52,10 @@ services:
             - ./config:/etc/hadoop
 
     airflow_dag_processor:
-        build: airflow
+        build:
+            context: airflow
+            additional_contexts:
+                dist: .dist
         command: ./scripts/start-dag-processor.sh
         depends_on:
             - airflow_apiserver
