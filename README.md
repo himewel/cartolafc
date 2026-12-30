@@ -8,9 +8,43 @@
 <img alt="DataHub" src="https://img.shields.io/badge/datahub-%2300A4BD.svg?&style=for-the-badge&logo=datahub&logoColor=white"/>
 </p>
 
-<p align="center">
-<img alt="Architecture" src="./docs/architecture.jpg"/>
-</p>
+```mermaid
+flowchart LR
+    subgraph sources["Data sources"]
+        direction TB
+        api["Cartola FC REST API"]
+        github["caRtola GitHub CSVs"]
+    end
+
+    airflow["Apache Airflow<br/>Orchestrator"]
+
+    subgraph lake["Data lake — HDFS"]
+        direction TB
+        bronze["Bronze layer<br/>extracted files"]
+        silverHdfs["Silver layer<br/>cleaned Parquet"]
+        bronze --> silverHdfs
+    end
+
+    subgraph warehouse["Data warehouse — Hive"]
+        direction TB
+        silverHive["Silver schema<br/>external tables"]
+        goldHive["Gold schema<br/>managed tables on HDFS"]
+        supersetViews["Superset schema<br/>dashboard views"]
+        silverHive --> goldHive --> supersetViews
+    end
+
+    superset["Apache Superset<br/>Visualization"]
+    datahub["DataHub<br/>Metadata platform"]
+
+    api --> airflow
+    github --> airflow
+    airflow --> bronze
+    silverHdfs --> silverHive
+    supersetViews --> superset
+    airflow -.-> datahub
+    goldHive -.-> datahub
+    superset -.-> datahub
+```
 
 This project builds a data lake and data warehouse from [Cartola FC](https://cartola.globo.com/) data (a fantasy football game based on the Brazilian national football championship). The stack includes:
 
@@ -93,7 +127,7 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 ├── airflow/          # DAGs, extractors, transformers, requirements.txt, and Airflow image
 ├── config/           # Hadoop and Hive site configuration
 ├── datahub/          # MySQL initialization for DataHub
-├── docs/             # Architecture diagrams, screenshots, and sample SQL
+├── docs/             # Screenshots and sample SQL
 ├── hadoop/           # HDFS namenode/datanode image and setup scripts
 ├── hive/             # Hive metastore/server image and DDL scripts
 ├── superset/         # Superset image, dashboards, and lineage ingestion
@@ -112,19 +146,154 @@ Two DAGs orchestrate ingestion:
 | `cartolafc_history` | `@yearly` (2014–2020) | [caRtola GitHub repo](https://github.com/henriquepgomide/caRtola) | Backfills historical seasons from CSV files |
 | `cartolafc_daily` | `@daily` | [Cartola FC REST API](https://api.cartolafc.globo.com) | Ingests current-round match and player data |
 
-Each DAG extracts data to HDFS, transforms it into the silver layer, and loads gold Hive tables. Metadata is published to DataHub at the end of the history pipeline.
+Each DAG extracts data to HDFS and transforms it into the silver layer. The history DAG also loads gold Hive tables and publishes metadata to DataHub.
 
-<p align="center">
-<img alt="Airflow DAG" src="./docs/dag.png"/>
-</p>
+```mermaid
+flowchart LR
+    subgraph history["cartolafc_history"]
+        subgraph extract["extract"]
+            extractDynamic["extract_dynamic"]
+            extractStatic["extract_static"]
+        end
+
+        subgraph transformAtletas["transform_atletas"]
+            transformAtletasTask["transform_atletas"] --> upsertHiveAtletas["upsert_hive_atletas"]
+        end
+
+        subgraph transformClubes["transform_clubes"]
+            transformClubesTask["transform_clubes"] --> updateHiveClubes["update_hive_clubes"]
+        end
+
+        subgraph transformPartidas["transform_partidas"]
+            transformPartidasTask["transform_partidas"] --> updateHivePartidas["update_hive_partidas"]
+        end
+
+        subgraph transformPosicoes["transform_posicoes"]
+            transformPosicoesTask["transform_posicoes"] --> updateHivePosicoes["update_hive_posicoes"]
+        end
+
+        subgraph transformScouts["transform_scouts"]
+            transformScoutsTask["transform_scouts"] --> updateHiveScouts["update_hive_scouts"]
+        end
+
+        updateDatahub["update_datahub_schema"]
+
+        extractDynamic --> transformAtletas
+        extractStatic --> transformAtletas
+        extractDynamic --> transformClubes
+        extractStatic --> transformClubes
+        extractDynamic --> transformPartidas
+        extractStatic --> transformPartidas
+        extractDynamic --> transformPosicoes
+        extractStatic --> transformPosicoes
+        extractDynamic --> transformScouts
+        extractStatic --> transformScouts
+
+        upsertHiveAtletas --> updateDatahub
+        updateHiveClubes --> updateDatahub
+        updateHivePartidas --> updateDatahub
+        updateHivePosicoes --> updateDatahub
+        updateHiveScouts --> updateDatahub
+    end
+```
+
+```mermaid
+flowchart LR
+    subgraph daily["cartolafc_daily"]
+        apiExtraction["api_extraction"]
+        apiExtraction --> transformAtletasDaily["transform_atletas"]
+        apiExtraction --> transformClubesDaily["transform_clubes"]
+        apiExtraction --> transformPartidasDaily["transform_partidas"]
+        apiExtraction --> transformPosicoesDaily["transform_posicoes"]
+        apiExtraction --> transformScoutsDaily["transform_scouts"]
+    end
+```
 
 ## Data warehouse schema
 
 The Hive warehouse mirrors the gold HDFS layer. External tables in the `silver` schema point at Parquet files; managed tables in the `gold` schema are populated via ELT. Views in the `superset` schema join gold tables for dashboard consumption.
 
-<p align="center">
-<img alt="Database schema" src="./docs/schema.png"/>
-</p>
+```mermaid
+erDiagram
+    clubes ||--o{ partidas : clubeMandanteID
+    clubes ||--o{ partidas : clubeVisitanteID
+    clubes ||--o{ scouts : clubeID
+    atletas ||--o{ scouts : atletaID
+    posicoes ||--o{ scouts : posicaoID
+    partidas ||--o{ scouts : partidaID
+
+    atletas {
+        int atletaID
+        string apelido
+        int temporada
+    }
+
+    clubes {
+        int clubeID
+        string nome
+        string abreviacao
+    }
+
+    partidas {
+        string partidaID
+        int clubeMandanteID
+        int clubeVisitanteID
+        int mandantePlacar
+        int visitantePlacar
+        int rodada
+        string resultado
+        int temporada
+    }
+
+    posicoes {
+        int posicaoID
+        string nome
+        string abreviacao
+    }
+
+    scouts {
+        string partidaID
+        int clubeID
+        int atletaID
+        int posicaoID
+        float pontos
+        float pontosMedia
+        float preco
+        float precoVariacao
+        float FS
+        float PE
+        float A
+        float FT
+        float FD
+        float FF
+        float G
+        float I
+        float PP
+        float RB
+        float FC
+        float GC
+        float CA
+        float CV
+        float SG
+        float DD
+        float DP
+        float GS
+        int temporada
+    }
+```
+
+```mermaid
+flowchart LR
+    goldPartidas["gold.partidas"] --> partidasFull["superset.partidas_full"]
+    goldClubes["gold.clubes"] --> partidasFull
+    goldScouts["gold.scouts"] --> scoutsFull["superset.scouts_full"]
+    goldPartidas --> scoutsFull
+    goldClubes --> scoutsFull
+    goldAtletas["gold.atletas"] --> scoutsFull
+    goldPosicoes["gold.posicoes"] --> scoutsFull
+    partidasFull --> dashClubes["CartolaFC - Clubes"]
+    scoutsFull --> dashAtletas["CartolaFC - Atletas"]
+```
 
 ## Dashboards
 
