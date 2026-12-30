@@ -1,12 +1,13 @@
 import os
 from datetime import datetime
+from pathlib import Path
 
-from airflow.providers.apache.hive.operators.hive import HiveOperator
 from airflow.providers.standard.operators.python import PythonOperator
 from airflow.sdk import DAG, Asset, TaskGroup
 
 from include import YearlyFactory, datahub_update
 from include.extractors import GithubExtractor
+from include.hive_hql import run_hive_hql
 
 _BRONZE_PATH = "bronze/history"
 _SILVER_PATH = "silver"
@@ -17,7 +18,7 @@ _HIVE_ASSET_PREFIX = "hive://hive:10000"
 _AIRFLOW_HOME = os.getenv("AIRFLOW_HOME", ".")
 _INCLUDE_PATH = f"{_AIRFLOW_HOME}/include"
 _SCHEMA_PATH = f"{_INCLUDE_PATH}/schema.yaml"
-_UPSERT_ATLETAS = open(f"{_INCLUDE_PATH}/hql/upsert_atletas.hql")
+_UPSERT_ATLETAS_HQL = Path(f"{_INCLUDE_PATH}/hql/upsert_atletas.hql").read_text(encoding="utf-8")
 
 default_args = {
     "depends_on_past": True,
@@ -77,9 +78,10 @@ with DAG(
             )
 
             if table_name == "atletas":
-                update_table_task = HiveOperator(
+                update_table_task = PythonOperator(
                     task_id=f"upsert_hive_{table_name}",
-                    hql=_UPSERT_ATLETAS.read(),
+                    python_callable=run_hive_hql,
+                    op_kwargs={"hql": _UPSERT_ATLETAS_HQL},
                     inlets=[
                         Asset(f"{_HDFS_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
                         Asset(f"{_HIVE_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
@@ -87,15 +89,18 @@ with DAG(
                     outlets=[Asset(f"{_HIVE_ASSET_PREFIX}/{_GOLD_PATH}/{table_name}")],
                 )
             else:
-                update_table_task = HiveOperator(
+                update_table_task = PythonOperator(
                     task_id=f"update_hive_{table_name}",
-                    hql=f"""
+                    python_callable=run_hive_hql,
+                    op_kwargs={
+                        "hql": f"""
                         MSCK REPAIR TABLE silver.{table_name};
                         TRUNCATE TABLE gold.{table_name};
                         INSERT INTO gold.{table_name}
                         SELECT * FROM silver.{table_name};
                         MSCK REPAIR TABLE gold.{table_name};
-                    """,
+                    """
+                    },
                     inlets=[
                         Asset(f"{_HDFS_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
                         Asset(f"{_HIVE_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
