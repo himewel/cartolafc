@@ -1,6 +1,7 @@
 # Cartola FC stack
 #
 #   make            download archives, build images, start every service
+#   make postgres   start the shared PostgreSQL instance
 #   make airflow    start Airflow, Hadoop, Hive, and DataHub
 #   make superset   start Superset, Hadoop, Hive, and DataHub
 #   make stop       stop every service
@@ -25,29 +26,36 @@ HADOOP_SHA512 := 04ab94496cc00c8b7a28d03f6308eff8d2a4e7f37a9da5e8e086e4d6fc990e7
 HIVE_SHA256 := 525c2d8b8ba28b808df361a8277d2af655a257d063ea2c9799790009b843a245
 POSTGRES_JAR_SHA1 := 81b840fbfe0a6c0b7aa14c6bd4856108d36ed780
 
+COMPOSE_POSTGRES := docker compose \
+	--file docker-compose.postgres.yaml
+
 COMPOSE_ALL := docker compose \
+	--file docker-compose.postgres.yaml \
 	--file docker-compose.airflow.yaml \
 	--file docker-compose.hive.yaml \
 	--file docker-compose.datahub.yaml \
 	--file docker-compose.superset.yaml
 
 COMPOSE_AIRFLOW := docker compose \
+	--file docker-compose.postgres.yaml \
 	--file docker-compose.airflow.yaml \
 	--file docker-compose.hive.yaml \
 	--file docker-compose.datahub.yaml
 
 COMPOSE_SUPERSET := docker compose \
+	--file docker-compose.postgres.yaml \
 	--file docker-compose.superset.yaml \
 	--file docker-compose.hive.yaml \
 	--file docker-compose.datahub.yaml
 
 .DEFAULT_GOAL := up
 
-.PHONY: help download build up airflow superset stop
+.PHONY: help download build up postgres airflow superset stop
 
 help:
 	@echo "Targets:"
 	@echo "  make            Download archives, build images, and start every service"
+	@echo "  make postgres   Start the shared PostgreSQL instance"
 	@echo "  make airflow    Start Airflow, Hadoop, Hive, and DataHub"
 	@echo "  make superset   Start Superset, Hadoop, Hive, and DataHub"
 	@echo "  make stop       Stop every service"
@@ -93,17 +101,21 @@ $(POSTGRES_JAR): | $(DIST_DIR)
 build: download
 	$(COMPOSE_ALL) build
 
-up: download
+postgres:
+	@echo "Starting shared PostgreSQL..."
+	$(COMPOSE_POSTGRES) up --detach --build
+
+up: download postgres
 	@echo "Starting all services..."
-	$(COMPOSE_ALL) up --detach --build
+	$(COMPOSE_ALL) up --detach --build --remove-orphans
 
-airflow: download
+airflow: download postgres
 	@echo "Starting Apache Airflow services..."
-	$(COMPOSE_AIRFLOW) up --detach --build
+	$(COMPOSE_AIRFLOW) up --detach --build --remove-orphans
 
-superset: download
+superset: download postgres
 	@echo "Starting Apache Superset services..."
-	$(COMPOSE_SUPERSET) up --detach --build
+	$(COMPOSE_SUPERSET) up --detach --build --remove-orphans
 
 stop:
 	@echo "Stopping services..."

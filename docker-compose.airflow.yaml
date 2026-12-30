@@ -3,7 +3,7 @@ networks:
         name: cartolafc_network
 
 x-airflow-environment: &airflow-environment
-    - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@airflow_postgres:5432/airflow
+    - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
     - AIRFLOW__CORE__EXECUTION_API_SERVER_URL=http://airflow_apiserver:8080/execution/
     - AIRFLOW__API_AUTH__JWT_SECRET=cartolafc-airflow-jwt-secret
     - AIRFLOW__API__SECRET_KEY=cartolafc-airflow-api-secret
@@ -19,7 +19,8 @@ services:
                 dist: .dist
         command: ./scripts/start-apiserver.sh
         depends_on:
-            - airflow_postgres
+            postgres:
+                condition: service_healthy
         environment: *airflow-environment
         healthcheck:
             test: curl --fail http://localhost:8080/api/v2/monitor/health || exit 1
@@ -68,12 +69,3 @@ services:
             - ./airflow/include:/opt/airflow/include
             - ./airflow/logs:/opt/airflow/logs
             - ./config:/etc/hadoop
-
-    airflow_postgres:
-        environment:
-            POSTGRES_USER: airflow
-            POSTGRES_PASSWORD: airflow
-            POSTGRES_DB: airflow
-        healthcheck:
-            test: pg_isready -U airflow
-        image: postgres:18-alpine
