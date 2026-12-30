@@ -16,7 +16,7 @@ class Transformer2014(AbstractTransformer):
         scouts_df = pd.read_csv(f"{self.remote_path}/scouts_raw/1.csv", dtype=str)
         scouts_df = scouts_df.merge(
             right=clubes_df,
-            left_on="Clube",
+            left_on="ClubeID",
             right_on="olderID",
             how="left",
         )
@@ -27,7 +27,7 @@ class Transformer2014(AbstractTransformer):
         scouts_df = scouts_df[scouts_df.Participou > 0]
         scouts_df = scouts_df[scouts_df.Rodada > 0].rename(
             columns={
-                "Atleta": "atletaID",
+                "AtletaID": "atletaID",
                 "Partida": "partidaID",
                 "Pontos": "pontos",
                 "PontosMedia": "pontosMedia",
