@@ -4,16 +4,16 @@ title: Best player per season
 description: Highest single-round Cartola score in each season.
 tags: [metric, scouts, ranking]
 status: stable
-generated: { by: grok-build/okf, at: "2026-12-30T13:40:00Z" }
+generated: { by: grok-build/okf, at: "2026-12-30T18:10:00Z" }
 sources:
-  - id: best-players-sql
-    resource: https://github.com/himewel/cartolafc/blob/main/docs/sql/best_players.sql
-    title: Best players SQL
+  - id: gold-ddl
+    resource: https://github.com/himewel/cartolafc/blob/main/hive/scripts/create_managed_tables.hql
+    title: Gold managed table DDL
 ---
 
 # Definition
 
-For each `temporada`, rank [gold.scouts](../tables/scouts.md) by `pontos` and keep rank 1. Ties can return more than one player per season because the query uses `RANK()`.[^best-players-sql]
+For each `temporada`, rank [gold.scouts](../tables/scouts.md) by `pontos` and keep rank 1. Ties can return more than one player per season because the query uses `RANK()`.[^gold-ddl]
 
 # Examples
 
@@ -43,4 +43,4 @@ WHERE ranked_scouts.scoutrank = 1
 ORDER BY ranked_scouts.pontos DESC;
 ```
 
-[^best-players-sql]: Best players SQL
+[^gold-ddl]: Gold managed table DDL

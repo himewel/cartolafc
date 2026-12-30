@@ -33,7 +33,7 @@ Built from [gold.partidas](../tables/partidas.md) left-joined to [gold.clubes](.
 # Notes
 
 - Use this view for dashboard-style match questions that need club names.
-- Use [gold.partidas](../tables/partidas.md) for the canonical win/draw counts in [`docs/sql`](https://github.com/himewel/cartolafc/tree/main/docs/sql).
+- Use [gold.partidas](../tables/partidas.md) for the canonical win/draw counts in [home victories](../metrics/home-victories.md), [visitor victories](../metrics/visitor-victories.md), and [draws](../metrics/draws.md).
 - `resultado` keeps the same values as gold: `Casa`, `Visitante`, `Empate`.
 
 [^view-ddl]: Superset view DDL

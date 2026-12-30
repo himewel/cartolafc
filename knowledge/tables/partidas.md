@@ -46,7 +46,7 @@ DDL uses camelCase. Hive returns lowercase names in queries.[^gold-ddl][^silver-
 
 - Grain: one match.
 - `resultado` is derived from the score: home win `Casa`, away win `Visitante`, otherwise `Empate`.[^transformer]
-- Canonical filters: [home victories](../metrics/home-victories.md), [visitor victories](../metrics/visitor-victories.md), [draws](../metrics/draws.md).
+- Canonical filters: [home victories](../metrics/home-victories.md), [visitor victories](../metrics/visitor-victories.md), [draws](../metrics/draws.md), [home teams](../metrics/home-teams.md).
 - Daily transforms keep matches whose kickoff is before the Airflow data interval end.
 
 [^gold-ddl]: Gold managed table DDL
