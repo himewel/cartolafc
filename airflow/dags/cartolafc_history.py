@@ -10,6 +10,9 @@ from include.extractors import GithubExtractor
 
 _BRONZE_PATH = "bronze/history"
 _SILVER_PATH = "silver"
+_GOLD_PATH = "gold"
+_HDFS_ASSET_PREFIX = "hdfs://hadoop:8020"
+_HIVE_ASSET_PREFIX = "hive://hive:10000"
 
 _AIRFLOW_HOME = os.getenv("AIRFLOW_HOME", ".")
 _INCLUDE_PATH = f"{_AIRFLOW_HOME}/include"
@@ -47,7 +50,7 @@ with DAG(
             python_callable=extractor.extract,
             op_kwargs={"mode": "static"},
             inlets=[Asset(f"http://{clean_url}")],
-            outlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
+            outlets=[Asset(f"{_HDFS_ASSET_PREFIX}/{_BRONZE_PATH}")],
         )
 
         extract_static_task = PythonOperator(
@@ -55,7 +58,7 @@ with DAG(
             python_callable=extractor.extract,
             op_kwargs={"mode": "dynamic"},
             inlets=[Asset(f"http://{clean_url}")],
-            outlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
+            outlets=[Asset(f"{_HDFS_ASSET_PREFIX}/{_BRONZE_PATH}")],
         )
 
         extraction_tasks_list = [extract_dynamic_task, extract_static_task]
@@ -66,10 +69,10 @@ with DAG(
             transform_task = PythonOperator(
                 task_id=f"transform_{table_name}",
                 python_callable=transform_method,
-                inlets=[Asset(f"hdfs://{_BRONZE_PATH.replace('/', '.')}")],
+                inlets=[Asset(f"{_HDFS_ASSET_PREFIX}/{_BRONZE_PATH}")],
                 outlets=[
-                    Asset(f"hdfs://silver.{table_name}"),
-                    Asset(f"hive://silver.{table_name}"),
+                    Asset(f"{_HDFS_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
+                    Asset(f"{_HIVE_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
                 ],
             )
 
@@ -78,10 +81,10 @@ with DAG(
                     task_id=f"upsert_hive_{table_name}",
                     hql=_UPSERT_ATLETAS.read(),
                     inlets=[
-                        Asset(f"hdfs://silver.{table_name}"),
-                        Asset(f"hive://silver.{table_name}"),
+                        Asset(f"{_HDFS_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
+                        Asset(f"{_HIVE_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
                     ],
-                    outlets=[Asset(f"hive://gold.{table_name}")],
+                    outlets=[Asset(f"{_HIVE_ASSET_PREFIX}/{_GOLD_PATH}/{table_name}")],
                 )
             else:
                 update_table_task = HiveOperator(
@@ -94,10 +97,10 @@ with DAG(
                         MSCK REPAIR TABLE gold.{table_name};
                     """,
                     inlets=[
-                        Asset(f"hdfs://silver.{table_name}"),
-                        Asset(f"hive://silver.{table_name}"),
+                        Asset(f"{_HDFS_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
+                        Asset(f"{_HIVE_ASSET_PREFIX}/{_SILVER_PATH}/{table_name}"),
                     ],
-                    outlets=[Asset(f"hive://gold.{table_name}")],
+                    outlets=[Asset(f"{_HIVE_ASSET_PREFIX}/{_GOLD_PATH}/{table_name}")],
                 )
 
             transform_task >> update_table_task

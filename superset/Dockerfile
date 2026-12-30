@@ -1,18 +1,24 @@
 FROM apache/superset
 
-ENV SUPERSET_HOME /opt/superset
-ENV PYTHONPATH "${PYTHONPATH}:${SUPERSET_HOME}"
-ENV HADOOP_CONF_DIR "/etc/hive"
-ENV HIVE_CONF_DIR "/etc/hive"
+ENV SUPERSET_HOME=/opt/superset
+ENV PYTHONPATH="${PYTHONPATH}:${SUPERSET_HOME}"
+ENV HADOOP_CONF_DIR="/etc/hive"
+ENV HIVE_CONF_DIR="/etc/hive"
 
-ENV SUPERSET_CONFIG_PATH "${SUPERSET_HOME}/superset_config.py"
+ENV SUPERSET_CONFIG_PATH="${SUPERSET_HOME}/superset_config.py"
 
 WORKDIR ${SUPERSET_HOME}
 
 USER root
 
 RUN apt-get update \
-    && apt-get install netcat --yes
+    && apt-get install --yes --no-install-recommends \
+        gcc \
+        g++ \
+        libsasl2-dev \
+        netcat-openbsd \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY start-superset.sh .
 COPY create-dashboards.sh .

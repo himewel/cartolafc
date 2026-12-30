@@ -4,7 +4,9 @@ from abc import ABC, abstractmethod
 
 import pandas as pd
 import yaml
-from airflow.providers.apache.hdfs.hooks.hdfs import HDFSHook
+from airflow.sdk.bases.hook import BaseHook
+
+from hadoop_env import ensure_hadoop_classpath
 
 
 class AbstractTransformer(ABC):
@@ -47,7 +49,8 @@ class AbstractTransformer(ABC):
             return "Empate"
 
     def get_conn(self):
-        conn_string = HDFSHook.get_connection("hdfs_default").get_uri()
+        ensure_hadoop_classpath()
+        conn_string = BaseHook.get_connection("hdfs_default").get_uri()
         return conn_string
 
     def write_parquet(self, df, schema, partition_by):

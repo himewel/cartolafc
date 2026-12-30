@@ -32,46 +32,30 @@ Data flows through three HDFS layers:
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/) v2 (`docker compose`)
+- GNU Make and `curl`
 - At least 8 GB of free RAM recommended (the DataHub stack is memory-intensive)
 - Ports `8020`, `8080`, `8088`, `9002`, `9870`, `10000`, and `10002` available on the host
 
 ## How to start
 
-Services are defined in compose files at the project root. Use `quickstart.sh` for convenience, or run `docker compose` directly.
+Services are defined in compose files at the project root. Use the Makefile for convenience: it downloads the Hadoop and Hive archives into `.dist/` once, then builds and starts the stack.
 
 ### All services
 
 Starts Airflow, Hadoop, Hive, DataHub, and Superset:
 
 ```shell
-bash quickstart.sh
+make
 ```
 
-Equivalent manual command:
-
-```shell
-docker compose \
-    --file docker-compose.airflow.yaml \
-    --file docker-compose.hive.yaml \
-    --file docker-compose.datahub.yaml \
-    --file docker-compose.superset.yaml \
-    up --detach
-```
+`make help` lists the other targets, including `make download` and `make build`.
 
 ### Operational stack (pipelines only)
 
 Starts Airflow, Hadoop, Hive, and DataHub — without Superset:
 
 ```shell
-bash quickstart.sh airflow
-```
-
-```shell
-docker compose \
-    --file docker-compose.airflow.yaml \
-    --file docker-compose.hive.yaml \
-    --file docker-compose.datahub.yaml \
-    up --detach
+make airflow
 ```
 
 ### Querying stack (visualization)
@@ -79,21 +63,13 @@ docker compose \
 Starts Superset, Hadoop, Hive, and DataHub (DataHub is included so Superset metadata can be ingested on startup):
 
 ```shell
-bash quickstart.sh superset
-```
-
-```shell
-docker compose \
-    --file docker-compose.superset.yaml \
-    --file docker-compose.hive.yaml \
-    --file docker-compose.datahub.yaml \
-    up --detach
+make superset
 ```
 
 ### Stop all services
 
 ```shell
-bash quickstart.sh stop
+make stop
 ```
 
 On first boot, containers run health checks and one-time setup jobs (Hive table creation, Superset dashboard import, and so on). Allow a few minutes before the web UIs are ready.
@@ -122,7 +98,7 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 ├── hive/             # Hive metastore/server image and DDL scripts
 ├── superset/         # Superset image, dashboards, and lineage ingestion
 ├── docker-compose.*.yaml
-└── quickstart.sh     # Convenience wrapper for compose commands
+└── Makefile          # Download archives, build images, and start services
 ```
 
 ## Airflow pipelines

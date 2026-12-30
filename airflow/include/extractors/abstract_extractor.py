@@ -3,7 +3,9 @@ from abc import ABC, abstractmethod
 
 import fsspec
 import requests
-from airflow.providers.apache.hdfs.hooks.hdfs import HDFSHook
+from airflow.sdk.bases.hook import BaseHook
+
+from hadoop_env import ensure_hadoop_classpath
 
 
 class AbstractExtractor(ABC):
@@ -12,7 +14,8 @@ class AbstractExtractor(ABC):
         self.path = path
 
     def get_conn(self):
-        conn_string = HDFSHook.get_connection("hdfs_default").get_uri()
+        ensure_hadoop_classpath()
+        conn_string = BaseHook.get_connection("hdfs_default").get_uri()
         return conn_string
 
     def save_file(self, download_url, folder, filename):

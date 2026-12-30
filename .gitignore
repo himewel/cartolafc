@@ -4,11 +4,21 @@
 **/__pycache__
 venv/*
 
+# airflow
+airflow/logs/*
+!airflow/logs/.gitkeep
+
 # hadoop
 hadoop/dfs/data/*
 hadoop/dfs/name/*
 !hadoop/dfs/data/.gitkeep
 !hadoop/dfs/name/.gitkeep
+
+# hive
+config/*.pid
+
+# downloaded Hadoop/Hive/JDBC artifacts
+.dist/
 
 # data files
 **/*.csv

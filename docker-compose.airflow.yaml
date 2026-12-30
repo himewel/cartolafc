@@ -6,13 +6,17 @@ x-airflow-environment: &airflow-environment
     - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@airflow_postgres:5432/airflow
     - AIRFLOW__CORE__EXECUTION_API_SERVER_URL=http://airflow_apiserver:8080/execution/
     - AIRFLOW__API_AUTH__JWT_SECRET=cartolafc-airflow-jwt-secret
+    - AIRFLOW__API__SECRET_KEY=cartolafc-airflow-api-secret
     - AIRFLOW_CONN_HDFS_DEFAULT=hdfs://hadoop:8020
     - AIRFLOW_CONN_HIVE_CLI_DEFAULT=hive-cli://hive:10000
     - AIRFLOW_CONN_DATAHUB_REST_DEFAULT=datahub-rest://http%3A%2F%2Fdatahub-gms%3A8080
 
 services:
     airflow_apiserver:
-        build: airflow
+        build:
+            context: airflow
+            additional_contexts:
+                dist: .dist
         command: ./scripts/start-apiserver.sh
         depends_on:
             - airflow_postgres
@@ -25,10 +29,15 @@ services:
         volumes:
             - ./airflow/dags:/opt/airflow/dags
             - ./airflow/include:/opt/airflow/include
+            - ./airflow/logs:/opt/airflow/logs
             - ./config:/etc/hadoop
 
     airflow_scheduler:
-        build: airflow
+        build:
+            context: airflow
+            additional_contexts:
+                dist: .dist
+        hostname: airflow_scheduler
         command: ./scripts/start-scheduler.sh
         depends_on:
             - airflow_apiserver
@@ -39,10 +48,14 @@ services:
         volumes:
             - ./airflow/dags:/opt/airflow/dags
             - ./airflow/include:/opt/airflow/include
+            - ./airflow/logs:/opt/airflow/logs
             - ./config:/etc/hadoop
 
     airflow_dag_processor:
-        build: airflow
+        build:
+            context: airflow
+            additional_contexts:
+                dist: .dist
         command: ./scripts/start-dag-processor.sh
         depends_on:
             - airflow_apiserver
@@ -53,6 +66,7 @@ services:
         volumes:
             - ./airflow/dags:/opt/airflow/dags
             - ./airflow/include:/opt/airflow/include
+            - ./airflow/logs:/opt/airflow/logs
             - ./config:/etc/hadoop
 
     airflow_postgres:
