@@ -36,7 +36,7 @@ Built from [gold.scouts](../tables/scouts.md) left-joined to [gold.partidas](../
 # Notes
 
 - Use this view for player-performance questions that need names.
-- Canonical ranking SQL in [`docs/sql`](https://github.com/himewel/cartolafc/tree/main/docs/sql) queries gold tables directly, not this view.
+- Canonical ranking SQL in [best lineup](../metrics/best-lineup.md) and [best player per season](../metrics/best-player-per-season.md) queries gold tables directly, not this view.
 - `posicao` is `UPPER(posicoes.abreviacao)`, so it is `GOL` rather than `gol`.
 - Because gold `atletas` keeps only the latest season per player, historical scout rows still join to the latest nickname.
 

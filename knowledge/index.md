@@ -30,6 +30,7 @@ description: Hive tables, views, metrics, and pipeline rules for Cartola FC. Use
 * [Home victories](metrics/home-victories.md) - Count of matches won by the home club.
 * [Visitor victories](metrics/visitor-victories.md) - Count of matches won by the away club.
 * [Draws](metrics/draws.md) - Count of drawn matches.
+* [Home teams](metrics/home-teams.md) - Count of distinct clubs that appear as the home side.
 * [Season row counts](metrics/season-row-counts.md) - Scout, player, and match counts per season.
 
 # Pipelines

@@ -127,9 +127,10 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 ├── airflow/          # DAGs, extractors, transformers, requirements.txt, and Airflow image
 ├── config/           # Hadoop and Hive site configuration
 ├── datahub/          # MySQL initialization for DataHub
-├── docs/             # Screenshots and sample SQL
+├── docs/             # Dashboard, catalog, and lineage screenshots
 ├── hadoop/           # HDFS namenode/datanode image and setup scripts
 ├── hive/             # Hive metastore/server image and DDL scripts
+├── knowledge/        # OKF warehouse knowledge, including canonical SQL
 ├── superset/         # Superset image, dashboards, and lineage ingestion
 ├── docker-compose.*.yaml
 └── Makefile          # Download archives, build images, and start services
@@ -331,9 +332,9 @@ Warehouse meaning, joins, canonical SQL, and pipeline gotchas live in the OKF bu
 
 ## Query examples
 
-Sample queries live in [`docs/sql`](./docs/sql/). Below are two common analyses.
+Canonical queries live in [`knowledge/metrics`](./knowledge/metrics/). Below are two common analyses.
 
-**Best lineup by position** (from [`docs/sql/best_lineup.sql`](./docs/sql/best_lineup.sql)) — top-scoring players per position slot across all seasons since 2014:
+**Best lineup by position** (from [`knowledge/metrics/best-lineup.md`](./knowledge/metrics/best-lineup.md)) — top-scoring players per position slot across all seasons since 2014:
 
 ```sql
 SELECT temporada, rodada, clube, jogador, pontos, media, posicao
@@ -355,7 +356,7 @@ WHERE
     (posicao IN ('zag', 'lat') AND scoutsrank <= 2);
 ```
 
-**Best single-round performance per season** (from [`docs/sql/best_players.sql`](./docs/sql/best_players.sql)):
+**Best single-round performance per season** (from [`knowledge/metrics/best-player-per-season.md`](./knowledge/metrics/best-player-per-season.md)):
 
 ```sql
 SELECT temporada, rodada, clube, jogador, pontos, media
@@ -373,4 +374,4 @@ WHERE scoutrank = 1
 ORDER BY pontos DESC;
 ```
 
-Other queries in `docs/sql` cover home/away victories, draws, top players, and row counts per table.
+Other metrics cover home/away victories, draws, distinct home clubs, and row counts per table.

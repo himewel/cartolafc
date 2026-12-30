@@ -5,7 +5,7 @@ description: Position identifiers, names, and abbreviations used by lineup queri
 resource: hive://hive:10000/gold/posicoes
 tags: [gold, posicoes, positions]
 status: stable
-generated: { by: grok-build/okf, at: "2026-12-30T13:40:00Z" }
+generated: { by: grok-build/okf, at: "2026-12-30T18:10:00Z" }
 sources:
   - id: gold-ddl
     resource: https://github.com/himewel/cartolafc/blob/main/hive/scripts/create_managed_tables.hql
@@ -17,8 +17,8 @@ sources:
     resource: https://github.com/himewel/cartolafc/blob/main/airflow/include/schema.yaml
     title: Silver Parquet schema
   - id: best-lineup
-    resource: https://github.com/himewel/cartolafc/blob/main/docs/sql/best_lineup.sql
-    title: Best lineup SQL
+    resource: https://github.com/himewel/cartolafc/blob/main/knowledge/metrics/best-lineup.md
+    title: Best lineup metric
 ---
 
 # Schema
@@ -45,4 +45,4 @@ DDL uses camelCase (`posicaoID`). Hive returns lowercase names in queries.[^gold
 [^gold-ddl]: Gold managed table DDL
 [^silver-ddl]: Silver external table DDL
 [^schema-yaml]: Silver Parquet schema
-[^best-lineup]: Best lineup SQL
+[^best-lineup]: Best lineup metric
