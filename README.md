@@ -180,6 +180,10 @@ DataHub ingests metadata from Airflow, Hive, and Superset:
 <img alt="Data lineage" src="./docs/data-lineage.png"/>
 </p>
 
+## Agent knowledge bundle
+
+Warehouse meaning, joins, canonical SQL, and pipeline gotchas live in the OKF bundle at [`knowledge/`](./knowledge/). Start at [`knowledge/index.md`](./knowledge/index.md). Agents working in this repo should follow [`AGENTS.md`](./AGENTS.md).
+
 ## Query examples
 
 Sample queries live in [`docs/sql`](./docs/sql/). Below are two common analyses.
