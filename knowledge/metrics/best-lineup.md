@@ -4,11 +4,11 @@ title: Best lineup by position
 description: Top-scoring players per Cartola lineup slot across all seasons since 2014.
 tags: [metric, lineup, scouts]
 status: stable
-generated: { by: grok-build/okf, at: "2026-12-30T13:40:00Z" }
+generated: { by: grok-build/okf, at: "2026-12-30T18:10:00Z" }
 sources:
-  - id: best-lineup-sql
-    resource: https://github.com/himewel/cartolafc/blob/main/docs/sql/best_lineup.sql
-    title: Best lineup SQL
+  - id: gold-ddl
+    resource: https://github.com/himewel/cartolafc/blob/main/hive/scripts/create_managed_tables.hql
+    title: Gold managed table DDL
 ---
 
 # Definition
@@ -19,7 +19,7 @@ Rank [gold.scouts](../tables/scouts.md) by `pontos` inside each `posicaoid`, the
 - 3 midfielders (`mei`) and 3 forwards (`ata`)
 - 2 centre-backs (`zag`) and 2 full-backs (`lat`)
 
-The query joins [partidas](../tables/partidas.md), [clubes](../tables/clubes.md), [atletas](../tables/atletas.md), and [posicoes](../tables/posicoes.md).[^best-lineup-sql]
+The query joins [partidas](../tables/partidas.md), [clubes](../tables/clubes.md), [atletas](../tables/atletas.md), and [posicoes](../tables/posicoes.md).[^gold-ddl]
 
 # Examples
 
@@ -48,4 +48,4 @@ WHERE
 - Filter on gold `posicoes.abreviacao`, which is lowercase in this query.
 - Do not reuse `scouts_full.posicao` here; that view uppercases the abbreviation.
 
-[^best-lineup-sql]: Best lineup SQL
+[^gold-ddl]: Gold managed table DDL
