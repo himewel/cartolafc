@@ -48,7 +48,7 @@ Starts Airflow, Hadoop, Hive, DataHub, and Superset:
 make
 ```
 
-`bash quickstart.sh` runs the same target.
+`make help` lists the other targets, including `make download` and `make build`.
 
 ### Operational stack (pipelines only)
 
@@ -98,8 +98,7 @@ Hive can also be queried on port `10000` (JDBC/Beeline).
 ├── hive/             # Hive metastore/server image and DDL scripts
 ├── superset/         # Superset image, dashboards, and lineage ingestion
 ├── docker-compose.*.yaml
-├── Makefile          # Download archives, build images, and start services
-└── quickstart.sh     # Thin wrapper around the Makefile targets
+└── Makefile          # Download archives, build images, and start services
 ```
 
 ## Airflow pipelines
