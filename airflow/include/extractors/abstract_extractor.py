@@ -5,6 +5,8 @@ import fsspec
 import requests
 from airflow.sdk.bases.hook import BaseHook
 
+from hadoop_env import ensure_hadoop_classpath
+
 
 class AbstractExtractor(ABC):
     def __init__(self, base_url, path):
@@ -12,6 +14,7 @@ class AbstractExtractor(ABC):
         self.path = path
 
     def get_conn(self):
+        ensure_hadoop_classpath()
         conn_string = BaseHook.get_connection("hdfs_default").get_uri()
         return conn_string
 

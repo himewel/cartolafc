@@ -6,6 +6,8 @@ import pandas as pd
 import yaml
 from airflow.sdk.bases.hook import BaseHook
 
+from hadoop_env import ensure_hadoop_classpath
+
 
 class AbstractTransformer(ABC):
     def __init__(self, input_path, output_path="", schema_path="", logical_date=None):
@@ -47,6 +49,7 @@ class AbstractTransformer(ABC):
             return "Empate"
 
     def get_conn(self):
+        ensure_hadoop_classpath()
         conn_string = BaseHook.get_connection("hdfs_default").get_uri()
         return conn_string
 
